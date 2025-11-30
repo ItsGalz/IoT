@@ -1,0 +1,201 @@
+{% extends 'monitoreo/base.html' %}
+
+{% block content %}
+<div class="card">
+    <h2>📍 Detalles de {{ municipio.nombre|title }}</h2>
+    <div class="status-grid">
+        <div class="status-item">
+            <small>🔢 Código</small>
+            <div class="valor-dato">{{ municipio.codigo }}</div>
+        </div>
+        <div class="status-item">
+            <small>📊 Datos Recibidos</small>
+            <div class="valor-dato" id="total-datos">0</div>
+        </div>
+        <div class="status-item">
+            <small>⏰ Última Actualización</small>
+            <div class="valor-dato" id="last-update">--:--:--</div>
+        </div>
+    </div>
+</div>
+
+<!-- Datos en Tiempo Real -->
+<div class="card">
+    <h2>📊 Datos en Tiempo Real - {{ municipio.nombre|title }}</h2>
+    <div id="datos-actuales">
+        <div class="loading-card">
+            <h3>⏳ Cargando datos para {{ municipio.nombre|title }}...</h3>
+            <p>Esperando datos MQTT para este municipio</p>
+        </div>
+    </div>
+</div>
+
+<!-- Gráficas Específicas del Municipio -->
+<div class="card">
+    <h2>📈 Historial - {{ municipio.nombre|title }}</h2>
+    
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));">
+        <div>
+            <h3>🌡️ Temperatura (°C)</h3>
+            <div class="chart-container">
+                <canvas id="chart-temperatura"></canvas>
+            </div>
+        </div>
+        <div>
+            <h3>💧 Humedad (%)</h3>
+            <div class="chart-container">
+                <canvas id="chart-humedad"></canvas>
+            </div>
+        </div>
+        <div>
+            <h3>💡 Iluminación (lux)</h3>
+            <div class="chart-container">
+                <canvas id="chart-iluminacion"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Información del Municipio -->
+<div class="card">
+    <h2>ℹ️ Información</h2>
+    <div class="info-panel">
+        <p><strong>🏙️ Municipio:</strong> {{ municipio.nombre|title }}</p>
+        <p><strong>🔢 Código:</strong> {{ municipio.codigo }}</p>
+        <p><strong>📅 Registrado:</strong> {{ municipio.id }}</p>
+        <p><strong>🎯 Tópico MQTT:</strong> sonora/{{ municipio.nombre }}/[tipo_dato]</p>
+    </div>
+</div>
+
+<!-- Botón de volver -->
+<div class="card" style="text-align: center;">
+    <a href="/" style="display: inline-block; padding: 10px 20px; background: #667eea; color: white; text-decoration: none; border-radius: 5px;">
+        ← Volver al Dashboard Principal
+    </a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const municipioNombre = "{{ municipio.nombre }}";
+    console.log(`🚀 Inicializando vista para municipio: ${municipioNombre}`);
+    
+    // Actualizar timestamp
+    function updateTimestamp() {
+        document.getElementById('last-update').textContent = 
+            new Date().toLocaleTimeString('es-MX');
+    }
+    
+    setInterval(updateTimestamp, 1000);
+    updateTimestamp();
+    
+    // Cargar datos del municipio
+    async function loadMunicipioData() {
+        try {
+            console.log(`📡 Solicitando datos para: ${municipioNombre}`);
+            const response = await fetch(`/api/datos-tiempo-real/`);
+            
+            if (!response.ok) {
+                throw new Error('Error en la respuesta del servidor');
+            }
+            
+            const data = await response.json();
+            console.log(`📊 Datos recibidos:`, data);
+            
+            updateDatosActuales(data);
+            updateTotalDatos(data);
+            
+        } catch (error) {
+            console.error('Error cargando datos del municipio:', error);
+            showError('Error conectando con el servidor');
+        }
+    }
+    
+    function updateDatosActuales(data) {
+        const container = document.getElementById('datos-actuales');
+        const municipioData = data[municipioNombre] || {};
+        
+        console.log(`📋 Datos para ${municipioNombre}:`, municipioData);
+        
+        const temp = municipioData.temperatura !== undefined ? municipioData.temperatura : '--';
+        const hum = municipioData.humedad !== undefined ? municipioData.humedad : '--';
+        const lux = municipioData.iluminacion !== undefined ? municipioData.iluminacion : '--';
+        
+        // Verificar si hay datos reales
+        const hasRealData = temp !== '--' || hum !== '--' || lux !== '--';
+        
+        if (!hasRealData) {
+            container.innerHTML = `
+                <div class="loading-card">
+                    <h3>📡 Esperando datos MQTT</h3>
+                    <p>No se han recibido datos para ${municipioNombre} aún</p>
+                    <small>Los datos aparecerán cuando el profesor publique en: sonora/${municipioNombre}/[tipo_dato]</small>
+                </div>
+            `;
+            return;
+        }
+        
+        container.innerHTML = `
+            <div class="datos-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+                <div class="dato-item">
+                    <small>🌡️ Temperatura</small>
+                    <div class="valor-dato ${getTempColor(temp)}">
+                        ${temp !== '--' ? temp + '°C' : '--'}
+                    </div>
+                </div>
+                <div class="dato-item">
+                    <small>💧 Humedad</small>
+                    <div class="valor-dato ${getHumColor(hum)}">
+                        ${hum !== '--' ? hum + '%' : '--'}
+                    </div>
+                </div>
+                <div class="dato-item">
+                    <small>💡 Iluminación</small>
+                    <div class="valor-dato">
+                        ${lux !== '--' ? lux + ' lx' : '--'}
+                    </div>
+                </div>
+            </div>
+            <small class="timestamp">Actualizado: ${new Date().toLocaleTimeString('es-MX')}</small>
+        `;
+    }
+    
+    function updateTotalDatos(data) {
+        const municipioData = data[municipioNombre] || {};
+        const total = Object.values(municipioData).filter(val => val !== undefined && val !== '--').length;
+        document.getElementById('total-datos').textContent = total;
+    }
+    
+    function showError(message) {
+        const container = document.getElementById('datos-actuales');
+        container.innerHTML = `
+            <div class="error-card">
+                <h3>❌ Error</h3>
+                <p>${message}</p>
+            </div>
+        `;
+    }
+    
+    function getTempColor(temp) {
+        if (temp === '--') return '';
+        if (temp > 35) return 'high-temp';
+        if (temp < 20) return 'low-temp';
+        return 'normal-temp';
+    }
+    
+    function getHumColor(hum) {
+        if (hum === '--') return '';
+        if (hum > 70) return 'high-hum';
+        if (hum < 30) return 'low-hum';
+        return 'normal-hum';
+    }
+    
+    // Cargar datos iniciales y actualizar cada 3 segundos
+    console.log(`🔄 Iniciando actualizaciones para ${municipioNombre}`);
+    loadMunicipioData();
+    setInterval(loadMunicipioData, 3000);
+</script>
+
+<!-- Inicializar gráficas si el archivo existe -->
+<script src="/static/monitoreo/js/charts.js"></script>
+{% endblock %}

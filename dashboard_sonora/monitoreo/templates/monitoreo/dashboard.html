@@ -1,0 +1,675 @@
+{% extends 'monitoreo/base.html' %}
+
+{% block content %}
+<!-- Panel de Estado del Sistema -->
+<div class="card">
+    <h2>🔄 Estado del Sistema</h2>
+    <div class="status-grid">
+        <div class="status-item">
+            <small>📡 Cliente MQTT</small>
+            <div class="valor-dato" style="color: #27ae60;" id="status-mqtt">Conectado</div>
+        </div>
+        <div class="status-item">
+            <small>🏙️ Municipios Activos</small>
+            <div class="valor-dato" id="count-municipios">{{ total_municipios }}</div>
+        </div>
+        <div class="status-item">
+            <small>📊 Total de Datos</small>
+            <div class="valor-dato" id="total-datos">{{ total_datos }}</div>
+        </div>
+        <div class="status-item">
+            <small>🚨 Alertas Activas</small>
+            <div class="valor-dato" style="color: #e74c3c;" id="alertas-activas">{{ alertas_activas }}</div>
+        </div>
+        <div class="status-item">
+            <small>⏰ Última Actualización</small>
+            <div class="valor-dato" id="last-update">--:--:--</div>
+        </div>
+    </div>
+</div>
+
+<!-- Panel de Alertas en Tiempo Real -->
+<div class="card" id="alertas-panel" style="display: none;">
+    <h2>🚨 Alertas del Sistema</h2>
+    <div id="alertas-container">
+        <!-- Las alertas se cargan dinámicamente -->
+    </div>
+</div>
+
+<!-- Resumen de Municipios -->
+<div class="card">
+    <h2>📊 Resumen General por Municipio</h2>
+    <div class="grid" id="resumen-municipios">
+        <div class="loading-card">
+            <h3>⏳ Cargando datos...</h3>
+            <p>Conectando con el servidor MQTT</p>
+            <small>Si los datos no aparecen, verifica que el cliente MQTT esté ejecutándose</small>
+        </div>
+    </div>
+</div>
+
+<!-- Gráficas en Tiempo Real -->
+<div class="card">
+    <h2>📈 Gráficas en Tiempo Real</h2>
+    <p class="timestamp">Actualizando automáticamente cada 10 segundos</p>
+    
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));">
+        <div>
+            <h3>🌡️ Temperatura (°C)</h3>
+            <div class="chart-container">
+                <canvas id="chart-temperatura"></canvas>
+            </div>
+        </div>
+        <div>
+            <h3>💧 Humedad (%)</h3>
+            <div class="chart-container">
+                <canvas id="chart-humedad"></canvas>
+            </div>
+        </div>
+        <div>
+            <h3>💡 Iluminación (lux)</h3>
+            <div class="chart-container">
+                <canvas id="chart-iluminacion"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Panel de Control y Exportación -->
+<div class="card">
+    <h2>⚙️ Panel de Control</h2>
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
+        <div class="control-panel">
+            <h4>📤 Exportar Datos</h4>
+            <div class="export-buttons">
+                <button class="btn-export" onclick="exportarDatos('json')">📄 Exportar JSON</button>
+                <button class="btn-export" onclick="exportarDatos('csv')">📊 Exportar CSV</button>
+            </div>
+        </div>
+        
+        <div class="control-panel">
+            <h4>📈 Estadísticas</h4>
+            <div class="stats-buttons">
+                <button class="btn-stats" onclick="verEstadisticas()">📊 Ver Estadísticas</button>
+                <button class="btn-stats" onclick="verAlertas()">🚨 Ver Alertas</button>
+            </div>
+        </div>
+        
+        <div class="info-panel">
+            <h4>ℹ️ Información del Sistema</h4>
+            <p><strong>🎯 Tópicos MQTT:</strong></p>
+            <p><code>sonora/municipio/temperatura</code></p>
+            <p><code>sonora/municipio/humedad</code></p>
+            <p><code>sonora/municipio/iluminacion</code></p>
+            
+            <p><strong>📡 Broker:</strong> broker.hivemq.com:1883</p>
+            <p><strong>🔄 Actualización:</strong> Cada 3 segundos</p>
+            <p><strong>📍 Municipios:</strong> hermosillo, nogales, ciudad_obregon, navojoa, guaymas</p>
+            <p><strong>📊 Estado:</strong> <span id="status-text">Esperando datos...</span></p>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Estadísticas -->
+<div id="modal-estadisticas" class="modal">
+    <div class="modal-content">
+        <span class="close">&times;</span>
+        <h2>📊 Estadísticas del Sistema</h2>
+        <div id="modal-estadisticas-content">
+            Cargando estadísticas...
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Alertas -->
+<div id="modal-alertas" class="modal">
+    <div class="modal-content">
+        <span class="close">&times;</span>
+        <h2>🚨 Historial de Alertas</h2>
+        <div id="modal-alertas-content">
+            Cargando alertas...
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // ==================== FUNCIONES PRINCIPALES ====================
+    
+    // Actualizar timestamp
+    function updateTimestamp() {
+        const now = new Date();
+        document.getElementById('last-update').textContent = 
+            now.toLocaleTimeString('es-MX', { 
+                hour: '2-digit', 
+                minute: '2-digit',
+                second: '2-digit'
+            });
+    }
+    
+    // Cargar datos iniciales
+    async function loadInitialData() {
+        try {
+            const [dataResponse, statsResponse, alertasResponse] = await Promise.all([
+                fetch('/api/datos-tiempo-real/'),
+                fetch('/api/estadisticas/'),
+                fetch('/api/alertas/?leidas=false&limite=5')
+            ]);
+            
+            if (!dataResponse.ok || !statsResponse.ok) {
+                throw new Error('Error en la respuesta del servidor');
+            }
+            
+            const data = await dataResponse.json();
+            const stats = await statsResponse.json();
+            const alertas = await alertasResponse.json();
+            
+            updateMunicipiosGrid(data.data || {});
+            updateSystemStats(stats.estadisticas || {});
+            updateAlertasPanel(alertas.alertas || []);
+            updateStatusText(data.data || {});
+            
+        } catch (error) {
+            console.error('Error cargando datos iniciales:', error);
+            document.getElementById('status-text').textContent = 'Error conectando al servidor';
+            document.getElementById('status-text').style.color = '#e74c3c';
+        }
+    }
+    
+    // Actualizar grid de municipios
+    function updateMunicipiosGrid(data) {
+        const grid = document.getElementById('resumen-municipios');
+        
+        if (!data || Object.keys(data).length === 0) {
+            grid.innerHTML = `
+                <div class="loading-card">
+                    <h3>📡 Esperando datos MQTT</h3>
+                    <p>Los datos aparecerán aquí cuando se reciban mensajes del broker</p>
+                    <small>Ejecuta: python manage.py iniciar_mqtt</small>
+                </div>
+            `;
+            return;
+        }
+        
+        let html = '';
+        let municipioCount = 0;
+        
+        for (const [municipio, datos] of Object.entries(data)) {
+            municipioCount++;
+            const temp = datos.temperatura !== undefined ? datos.temperatura : '--';
+            const hum = datos.humedad !== undefined ? datos.humedad : '--';
+            const lux = datos.iluminacion !== undefined ? datos.iluminacion : '--';
+            
+            html += `
+                <div class="card municipio-card">
+                    <h3>📍 ${capitalizeFirst(municipio)}</h3>
+                    <div class="datos-grid">
+                        <div class="dato-item">
+                            <small>🌡️ Temperatura</small>
+                            <div class="valor-dato ${getTempColor(temp)}">
+                                ${temp !== '--' ? temp + '°C' : '--'}
+                            </div>
+                        </div>
+                        <div class="dato-item">
+                            <small>💧 Humedad</small>
+                            <div class="valor-dato ${getHumColor(hum)}">
+                                ${hum !== '--' ? hum + '%' : '--'}
+                            </div>
+                        </div>
+                        <div class="dato-item">
+                            <small>💡 Iluminación</small>
+                            <div class="valor-dato">
+                                ${lux !== '--' ? lux + ' lx' : '--'}
+                            </div>
+                        </div>
+                    </div>
+                    <small class="timestamp">Actualizado: ${new Date().toLocaleTimeString('es-MX')}</small>
+                    <div style="text-align: center; margin-top: 0.5rem;">
+                        <a href="/municipio/${municipio}" style="color: #667eea; text-decoration: none; font-size: 0.8rem;">
+                            📊 Ver detalles
+                        </a>
+                    </div>
+                </div>
+            `;
+        }
+        
+        grid.innerHTML = html;
+        document.getElementById('count-municipios').textContent = municipioCount;
+    }
+    
+    // Actualizar estadísticas del sistema
+    function updateSystemStats(stats) {
+        document.getElementById('total-datos').textContent = stats.total_datos || 0;
+        document.getElementById('alertas-activas').textContent = stats.alertas_activas || 0;
+    }
+    
+    // Actualizar panel de alertas
+    function updateAlertasPanel(alertas) {
+        const panel = document.getElementById('alertas-panel');
+        const container = document.getElementById('alertas-container');
+        
+        if (alertas.length === 0) {
+            panel.style.display = 'none';
+            return;
+        }
+        
+        panel.style.display = 'block';
+        
+        let html = '';
+        alertas.forEach(alerta => {
+            const alertaClass = alerta.tipo_alerta === 'ALTO' ? 'alerta-alta' : 'alerta-baja';
+            html += `
+                <div class="alerta-item ${alertaClass}">
+                    <div class="alerta-header">
+                        <strong>${alerta.municipio__nombre} - ${alerta.tipo_dato}</strong>
+                        <span class="alerta-tipo">${alerta.tipo_alerta}</span>
+                    </div>
+                    <div class="alerta-body">
+                        <span class="alerta-valor">${alerta.valor}</span>
+                        <span class="alerta-mensaje">${alerta.mensaje}</span>
+                    </div>
+                    <div class="alerta-footer">
+                        <small>${new Date(alerta.timestamp).toLocaleString('es-MX')}</small>
+                        <button class="btn-marcar-leida" onclick="marcarAlertaLeida(${alerta.id})">
+                            ✅ Marcar como leída
+                        </button>
+                    </div>
+                </div>
+            `;
+        });
+        
+        container.innerHTML = html;
+    }
+    
+    // ==================== FUNCIONALIDADES AVANZADAS ====================
+    
+    // Exportar datos
+    async function exportarDatos(formato) {
+        try {
+            const response = await fetch(`/api/exportar/?formato=${formato}`);
+            
+            if (formato === 'csv') {
+                // Descargar CSV
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `datos_sensores_${new Date().toISOString().split('T')[0]}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+            } else {
+                // Mostrar JSON en modal
+                const data = await response.json();
+                mostrarModal('estadisticas', JSON.stringify(data, null, 2));
+            }
+            
+            showNotification(`✅ Datos exportados en formato ${formato.toUpperCase()}`, 'success');
+            
+        } catch (error) {
+            console.error('Error exportando datos:', error);
+            showNotification('❌ Error exportando datos', 'error');
+        }
+    }
+    
+    // Ver estadísticas detalladas
+    async function verEstadisticas() {
+        try {
+            const response = await fetch('/api/estadisticas/');
+            const data = await response.json();
+            
+            if (data.success) {
+                const stats = data.estadisticas;
+                const content = `
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <h4>🏙️ Municipios</h4>
+                            <div class="stat-value">${stats.total_municipios}</div>
+                            <small>Total registrados</small>
+                        </div>
+                        <div class="stat-item">
+                            <h4>📊 Datos</h4>
+                            <div class="stat-value">${stats.total_datos}</div>
+                            <small>Total almacenados</small>
+                        </div>
+                        <div class="stat-item">
+                            <h4>🔄 Actividad</h4>
+                            <div class="stat-value">${stats.datos_ultimo_dia}</div>
+                            <small>Datos últimas 24h</small>
+                        </div>
+                        <div class="stat-item">
+                            <h4>🚨 Alertas</h4>
+                            <div class="stat-value">${stats.alertas_activas}</div>
+                            <small>Activas / ${stats.total_alertas} total</small>
+                        </div>
+                    </div>
+                `;
+                
+                mostrarModal('estadisticas', content);
+            }
+        } catch (error) {
+            console.error('Error cargando estadísticas:', error);
+        }
+    }
+    
+    // Ver historial de alertas
+    async function verAlertas() {
+        try {
+            const response = await fetch('/api/alertas/?limite=20');
+            const data = await response.json();
+            
+            if (data.success) {
+                let content = `<div class="alertas-historial">`;
+                
+                if (data.alertas.length === 0) {
+                    content += `<p class="no-alertas">No hay alertas en el sistema</p>`;
+                } else {
+                    data.alertas.forEach(alerta => {
+                        const alertaClass = alerta.tipo_alerta === 'ALTO' ? 'alerta-alta' : 'alerta-baja';
+                        const leidaClass = alerta.leida ? 'alerta-leida' : '';
+                        
+                        content += `
+                            <div class="alerta-item ${alertaClass} ${leidaClass}">
+                                <div class="alerta-header">
+                                    <strong>${alerta.municipio__nombre} - ${alerta.tipo_dato}</strong>
+                                    <span class="alerta-tipo">${alerta.tipo_alerta}</span>
+                                </div>
+                                <div class="alerta-body">
+                                    <span class="alerta-valor">${alerta.valor}</span>
+                                    <span class="alerta-mensaje">${alerta.mensaje}</span>
+                                </div>
+                                <div class="alerta-footer">
+                                    <small>${new Date(alerta.timestamp).toLocaleString('es-MX')}</small>
+                                    ${!alerta.leida ? `
+                                        <button class="btn-marcar-leida" onclick="marcarAlertaLeida(${alerta.id})">
+                                            ✅ Marcar como leída
+                                        </button>
+                                    ` : '<span class="leida-badge">✅ Leída</span>'}
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+                
+                content += `</div>`;
+                mostrarModal('alertas', content);
+            }
+        } catch (error) {
+            console.error('Error cargando alertas:', error);
+        }
+    }
+    
+    // Marcar alerta como leída
+    async function marcarAlertaLeida(alertaId) {
+        try {
+            const response = await fetch(`/api/alertas/${alertaId}/leida/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCSRFToken()
+                }
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                showNotification('✅ Alerta marcada como leída', 'success');
+                // Recargar datos
+                loadInitialData();
+            }
+        } catch (error) {
+            console.error('Error marcando alerta como leída:', error);
+            showNotification('❌ Error actualizando alerta', 'error');
+        }
+    }
+    
+    // ==================== FUNCIONES UTILITARIAS ====================
+    
+    function updateStatusText(data) {
+        const statusElement = document.getElementById('status-text');
+        if (!data || Object.keys(data).length === 0) {
+            statusElement.textContent = 'Esperando datos MQTT...';
+            statusElement.style.color = '#e67e22';
+        } else {
+            const totalDatos = Object.values(data).reduce((acc, municipio) => {
+                return acc + Object.values(municipio).filter(val => val !== undefined).length;
+            }, 0);
+            statusElement.textContent = `Recibiendo datos (${totalDatos} valores)`;
+            statusElement.style.color = '#27ae60';
+        }
+    }
+    
+    function capitalizeFirst(string) {
+        return string.charAt(0).toUpperCase() + string.slice(1);
+    }
+    
+    function getTempColor(temp) {
+        if (temp === '--') return '';
+        if (temp > 35) return 'high-temp';
+        if (temp < 20) return 'low-temp';
+        return 'normal-temp';
+    }
+    
+    function getHumColor(hum) {
+        if (hum === '--') return '';
+        if (hum > 70) return 'high-hum';
+        if (hum < 30) return 'low-hum';
+        return 'normal-hum';
+    }
+    
+    function getCSRFToken() {
+        return document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+    }
+    
+    function showNotification(mensaje, tipo) {
+        // Implementación simple de notificación
+        const notification = document.createElement('div');
+        notification.className = `notification ${tipo}`;
+        notification.textContent = mensaje;
+        notification.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            background: ${tipo === 'success' ? '#27ae60' : '#e74c3c'};
+            color: white;
+            border-radius: 5px;
+            z-index: 1000;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        `;
+        
+        document.body.appendChild(notification);
+        
+        setTimeout(() => {
+            notification.remove();
+        }, 3000);
+    }
+    
+    function mostrarModal(tipo, contenido) {
+        const modal = document.getElementById(`modal-${tipo}`);
+        const content = document.getElementById(`modal-${tipo}-content`);
+        
+        content.innerHTML = contenido;
+        modal.style.display = 'block';
+        
+        // Cerrar modal
+        const span = modal.querySelector('.close');
+        span.onclick = () => modal.style.display = 'none';
+        
+        window.onclick = (event) => {
+            if (event.target === modal) {
+                modal.style.display = 'none';
+            }
+        };
+    }
+    
+    // ==================== INICIALIZACIÓN ====================
+    
+    // Cargar datos iniciales
+    loadInitialData();
+    
+    // Actualizar datos cada 3 segundos
+    setInterval(loadInitialData, 3000);
+    
+    // Actualizar timestamp cada segundo
+    setInterval(updateTimestamp, 1000);
+    updateTimestamp();
+</script>
+
+<!-- Cargar el script de gráficas -->
+<script src="/static/monitoreo/js/charts.js"></script>
+
+<style>
+    /* Estilos adicionales para nuevas funcionalidades */
+    .control-panel {
+        padding: 1.5rem;
+        background: #f8f9fa;
+        border-radius: 10px;
+        border: 1px solid #e9ecef;
+    }
+    
+    .btn-export, .btn-stats {
+        display: block;
+        width: 100%;
+        padding: 10px;
+        margin: 5px 0;
+        background: #667eea;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        transition: background 0.3s;
+    }
+    
+    .btn-export:hover, .btn-stats:hover {
+        background: #5a6fd8;
+    }
+    
+    .alerta-item {
+        padding: 1rem;
+        margin: 0.5rem 0;
+        border-radius: 8px;
+        border-left: 4px solid;
+    }
+    
+    .alerta-alta {
+        background: #ffeaea;
+        border-left-color: #e74c3c;
+    }
+    
+    .alerta-baja {
+        background: #eaf4ff;
+        border-left-color: #3498db;
+    }
+    
+    .alerta-leida {
+        opacity: 0.7;
+    }
+    
+    .alerta-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 0.5rem;
+    }
+    
+    .alerta-tipo {
+        padding: 2px 8px;
+        background: #e74c3c;
+        color: white;
+        border-radius: 12px;
+        font-size: 0.8rem;
+        font-weight: bold;
+    }
+    
+    .alerta-baja .alerta-tipo {
+        background: #3498db;
+    }
+    
+    .alerta-body {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 0.5rem;
+    }
+    
+    .alerta-valor {
+        font-size: 1.2rem;
+        font-weight: bold;
+    }
+    
+    .alerta-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.8rem;
+    }
+    
+    .btn-marcar-leida {
+        padding: 4px 8px;
+        background: #27ae60;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 0.8rem;
+    }
+    
+    .modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0,0,0,0.5);
+    }
+    
+    .modal-content {
+        background-color: white;
+        margin: 5% auto;
+        padding: 2rem;
+        border-radius: 10px;
+        width: 80%;
+        max-width: 800px;
+        max-height: 80vh;
+        overflow-y: auto;
+    }
+    
+    .close {
+        color: #aaa;
+        float: right;
+        font-size: 28px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+    
+    .close:hover {
+        color: black;
+    }
+    
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 1rem;
+        margin: 1rem 0;
+    }
+    
+    .stat-item {
+        text-align: center;
+        padding: 1rem;
+        background: #f8f9fa;
+        border-radius: 8px;
+    }
+    
+    .stat-value {
+        font-size: 2rem;
+        font-weight: bold;
+        color: #667eea;
+        margin: 0.5rem 0;
+    }
+</style>
+{% endblock %}

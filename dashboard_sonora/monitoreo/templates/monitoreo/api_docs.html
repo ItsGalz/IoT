@@ -1,0 +1,211 @@
+{% extends 'monitoreo/base.html' %}
+
+{% block content %}
+<div class="card">
+    <h2>📚 Documentación de la API - Dashboard IoT Sonora</h2>
+    
+    <div class="info-panel">
+        <p><strong>🌐 URL Base:</strong> http://127.0.0.1:8000/api/</p>
+        <p><strong>📖 Formato:</strong> JSON</p>
+        <p><strong>🔐 Autenticación:</strong> No requerida para APIs públicas</p>
+        <p><strong>📡 Estado:</strong> <span style="color: #27ae60;">● Activo</span></p>
+    </div>
+</div>
+
+<div class="card">
+    <h3>🛠️ Endpoints Disponibles</h3>
+    
+    <div class="api-endpoint">
+        <div class="endpoint-header">
+            <span class="method get">GET</span>
+            <h4>/api/datos-tiempo-real/</h4>
+        </div>
+        <p><strong>Descripción:</strong> Obtiene los últimos datos en tiempo real de todos los municipios.</p>
+        <p><strong>Parámetros opcionales:</strong></p>
+        <ul>
+            <li><code>municipio</code>: Filtrar por municipio específico</li>
+            <li><code>tipo_dato</code>: Filtrar por tipo de dato (temperatura, humedad, iluminacion)</li>
+        </ul>
+        <p><strong>Ejemplo:</strong></p>
+        <code>http://127.0.0.1:8000/api/datos-tiempo-real/?municipio=hermosillo&tipo_dato=temperatura</code>
+    </div>
+    
+    <div class="api-endpoint">
+        <div class="endpoint-header">
+            <span class="method get">GET</span>
+            <h4>/api/datos-historicos/</h4>
+        </div>
+        <p><strong>Descripción:</strong> Obtiene datos históricos con filtros.</p>
+        <p><strong>Parámetros opcionales:</strong></p>
+        <ul>
+            <li><code>municipio</code>: Filtrar por municipio</li>
+            <li><code>tipo_dato</code>: Filtrar por tipo de dato</li>
+            <li><code>horas</code>: Horas hacia atrás (default: 24)</li>
+            <li><code>limite</code>: Límite de registros (default: 100)</li>
+        </ul>
+    </div>
+    
+    <div class="api-endpoint">
+        <div class="endpoint-header">
+            <span class="method get">GET</span>
+            <h4>/api/alertas/</h4>
+        </div>
+        <p><strong>Descripción:</strong> Obtiene las alertas del sistema.</p>
+        <p><strong>Parámetros opcionales:</strong></p>
+        <ul>
+            <li><code>leidas</code>: Incluir alertas leídas (true/false)</li>
+            <li><code>limite</code>: Límite de alertas (default: 50)</li>
+        </ul>
+    </div>
+    
+    <div class="api-endpoint">
+        <div class="endpoint-header">
+            <span class="method get">GET</span>
+            <h4>/api/exportar/</h4>
+        </div>
+        <p><strong>Descripción:</strong> Exporta datos en diferentes formatos.</p>
+        <p><strong>Parámetros opcionales:</strong></p>
+        <ul>
+            <li><code>formato</code>: json o csv</li>
+            <li><code>municipio</code>: Filtrar por municipio</li>
+            <li><code>tipo_dato</code>: Filtrar por tipo de dato</li>
+        </ul>
+        <p><strong>Ejemplo CSV:</strong> <code>/api/exportar/?formato=csv&municipio=hermosillo</code></p>
+    </div>
+    
+    <div class="api-endpoint">
+        <div class="endpoint-header">
+            <span class="method get">GET</span>
+            <h4>/api/estadisticas/</h4>
+        </div>
+        <p><strong>Descripción:</strong> Obtiene estadísticas del sistema.</p>
+    </div>
+    
+    <div class="api-endpoint">
+        <div class="endpoint-header">
+            <span class="method post">POST</span>
+            <h4>/api/alertas/&lt;id&gt;/leida/</h4>
+        </div>
+        <p><strong>Descripción:</strong> Marca una alerta como leída.</p>
+    </div>
+</div>
+
+<div class="card">
+    <h3>🎯 Ejemplos de Uso</h3>
+    
+    <div class="example">
+        <h4>Obtener todos los datos en tiempo real:</h4>
+        <code>fetch('http://127.0.0.1:8000/api/datos-tiempo-real/')</code>
+    </div>
+    
+    <div class="example">
+        <h4>Exportar datos históricos en CSV:</h4>
+        <code>window.open('http://127.0.0.1:8000/api/exportar/?formato=csv')</code>
+    </div>
+    
+    <div class="example">
+        <h4>Obtener alertas no leídas:</h4>
+        <code>fetch('http://127.0.0.1:8000/api/alertas/?leidas=false')</code>
+    </div>
+</div>
+
+<div class="card">
+    <h3>🔗 Enlaces Rápidos</h3>
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+        <a href="/api/datos-tiempo-real/" class="btn-api-test" target="_blank">
+            🔄 Datos Tiempo Real
+        </a>
+        <a href="/api/estadisticas/" class="btn-api-test" target="_blank">
+            📊 Estadísticas
+        </a>
+        <a href="/api/alertas/" class="btn-api-test" target="_blank">
+            🚨 Alertas
+        </a>
+        <a href="/api/exportar/?formato=json" class="btn-api-test" target="_blank">
+            📥 Exportar JSON
+        </a>
+        <a href="/admin/" class="btn-api-test" target="_blank">
+            ⚙️ Admin Panel
+        </a>
+        <a href="/" class="btn-api-test" target="_blank">
+            🏠 Dashboard
+        </a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<style>
+    .api-endpoint {
+        background: #f8f9fa;
+        padding: 1.5rem;
+        margin: 1rem 0;
+        border-radius: 8px;
+        border-left: 4px solid #667eea;
+    }
+    
+    .endpoint-header {
+        display: flex;
+        align-items: center;
+        margin-bottom: 1rem;
+    }
+    
+    .method {
+        padding: 4px 8px;
+        border-radius: 4px;
+        color: white;
+        font-weight: bold;
+        margin-right: 10px;
+        font-size: 0.8rem;
+    }
+    
+    .method.get { background: #28a745; }
+    .method.post { background: #ffc107; color: #000; }
+    .method.put { background: #17a2b8; }
+    .method.delete { background: #dc3545; }
+    
+    .api-endpoint h4 {
+        color: #495057;
+        margin: 0;
+    }
+    
+    .btn-api-test {
+        display: block;
+        padding: 1rem;
+        background: #667eea;
+        color: white;
+        text-decoration: none;
+        border-radius: 8px;
+        text-align: center;
+        transition: background 0.3s;
+        font-weight: 500;
+    }
+    
+    .btn-api-test:hover {
+        background: #5a6fd8;
+        color: white;
+    }
+    
+    code {
+        background: #e9ecef;
+        padding: 8px 12px;
+        border-radius: 4px;
+        font-family: 'Courier New', monospace;
+        display: block;
+        margin: 5px 0;
+        font-size: 0.9rem;
+    }
+    
+    .example {
+        margin: 1rem 0;
+        padding: 1rem;
+        background: #e7f3ff;
+        border-radius: 8px;
+    }
+    
+    .example h4 {
+        margin-bottom: 0.5rem;
+        color: #495057;
+    }
+</style>
+{% endblock %}
