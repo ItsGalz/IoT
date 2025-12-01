@@ -6,11 +6,12 @@ from django.utils import timezone
 from datetime import timedelta
 import json
 from django.views.decorators.csrf import csrf_exempt
-
+import random
 from .models import Municipio, DatoSensor, Alerta
 from .auth import es_administrador, es_usuario_avanzado
 
 # Vistas principales
+
 def dashboard(request):
     """Vista principal del dashboard"""
     # Obtener estadísticas para el dashboard
@@ -18,7 +19,11 @@ def dashboard(request):
     total_datos = DatoSensor.objects.count()
     alertas_activas = Alerta.objects.filter(leida=False).count()
     
+    # Lista de municipios predefinidos
+    municipios_lista = ['hermosillo', 'nogales', 'ciudad_obregon', 'navojoa', 'guaymas']
+    
     context = {
+        'municipios': municipios_lista,  # Agregar esta línea
         'total_municipios': total_municipios,
         'total_datos': total_datos,
         'alertas_activas': alertas_activas,
@@ -27,54 +32,102 @@ def dashboard(request):
 
 def municipio_detalle(request, municipio_nombre):
     """Vista detallada de un municipio específico"""
+    municipio_nombre = municipio_nombre.lower()
+    
+    # Lista de municipios válidos
+    municipios_validos = ['hermosillo', 'nogales', 'ciudad_obregon', 'navojoa', 'guaymas']
+    
+    if municipio_nombre not in municipios_validos:
+        # Redirigir al dashboard si no es un municipio válido
+        return render(request, 'monitoreo/dashboard.html')
+    
     try:
-        municipio = Municipio.objects.get(nombre__iexact=municipio_nombre)
+        # Obtener o crear municipio
+        municipio, created = Municipio.objects.get_or_create(
+            nombre=municipio_nombre,
+            defaults={'codigo': municipio_nombre}
+        )
         
-        # Obtener estadísticas del municipio
+        # Obtener datos del cache
+        ultimos_datos = cache.get('ultimos_datos', {})
+        datos_municipio = ultimos_datos.get(municipio_nombre, {})
+        
+        # Obtener estadísticas
         total_datos = DatoSensor.objects.filter(municipio=municipio).count()
         alertas_municipio = Alerta.objects.filter(municipio=municipio, leida=False).count()
         
-        # Últimos datos
-        ultimos_datos = cache.get('ultimos_datos', {}).get(municipio_nombre.lower(), {})
+        # Obtener datos históricos recientes (últimas 24 horas)
+        fecha_inicio = timezone.now() - timedelta(hours=24)
+        datos_historicos = DatoSensor.objects.filter(
+            municipio=municipio,
+            timestamp__gte=fecha_inicio
+        ).order_by('-timestamp')[:50]
         
         context = {
             'municipio': municipio,
             'total_datos': total_datos,
             'alertas_municipio': alertas_municipio,
-            'ultimos_datos': ultimos_datos,
+            'datos_actuales': datos_municipio,
+            'datos_historicos': datos_historicos,
         }
         return render(request, 'monitoreo/municipios.html', context)
     
-    except Municipio.DoesNotExist:
-        # Redirigir al dashboard si el municipio no existe
+    except Exception as e:
+        print(f" Error en municipio_detalle: {e}")
         return render(request, 'monitoreo/dashboard.html')
 
 # APIs de datos
 def datos_tiempo_real(request):
-    """API para obtener datos en tiempo real"""
+    """API para obtener datos en tiempo real - VERSIÓN CORREGIDA"""
     try:
-        municipio = request.GET.get('municipio', '')
-        tipo_dato = request.GET.get('tipo_dato', '')
+        # 1. SIEMPRE verificar primero la BD para datos frescos
+        from django.db.models import Max
         
-        datos = {}
+        municipios_validos = ['hermosillo', 'nogales', 'ciudad_obregon', 'navojoa', 'guaymas']
+        tipos_validos = ['temperatura', 'humedad', 'iluminacion']
         
-        if municipio and tipo_dato:
-            # Datos específicos de un municipio y tipo
-            cache_key = f"ultimo_dato_{municipio}_{tipo_dato}"
-            dato = cache.get(cache_key)
-            if dato:
-                datos = dato
-        else:
-            # Todos los últimos datos
-            datos = cache.get('ultimos_datos', {})
+        ultimos_datos = {}
+        
+        # Obtener los ÚLTIMOS datos de cada combinación municipio-tipo
+        for municipio in municipios_validos:
+            for tipo in tipos_validos:
+                try:
+                    # Buscar el registro más reciente
+                    ultimo_dato = DatoSensor.objects.filter(
+                        municipio__nombre=municipio,
+                        tipo_dato=tipo
+                    ).order_by('-timestamp').first()
+                    
+                    if ultimo_dato:
+                        if municipio not in ultimos_datos:
+                            ultimos_datos[municipio] = {}
+                        ultimos_datos[municipio][tipo] = ultimo_dato.valor
+                except Exception as e:
+                    print(f"Error obteniendo {municipio}.{tipo}: {e}")
+                    continue
+        
+        print(f"📡 Datos desde BD: {len(ultimos_datos)} municipios")
+        
+        # 2. También verificar cache (por si acaso)
+        cache_datos = cache.get('ultimos_datos', {})
+        if cache_datos:
+            print(f"📡 También hay datos en cache: {len(cache_datos)} municipios")
+            # Combinar ambos (el cache podría tener datos más recientes)
+            for municipio, datos in cache_datos.items():
+                if municipio not in ultimos_datos:
+                    ultimos_datos[municipio] = {}
+                for tipo, valor in datos.items():
+                    ultimos_datos[municipio][tipo] = valor
         
         return JsonResponse({
             'success': True,
             'timestamp': timezone.now().isoformat(),
-            'data': datos
+            'data': ultimos_datos,
+            'total_municipios': len(ultimos_datos)
         })
         
     except Exception as e:
+        print(f"❌ Error en datos_tiempo_real: {e}")
         return JsonResponse({
             'success': False,
             'error': str(e),

@@ -9,8 +9,14 @@
             <div class="valor-dato">{{ municipio.codigo }}</div>
         </div>
         <div class="status-item">
-            <small>📊 Datos Recibidos</small>
-            <div class="valor-dato" id="total-datos">0</div>
+            <small>📊 Datos Totales</small>
+            <div class="valor-dato">{{ total_datos }}</div>
+        </div>
+        <div class="status-item">
+            <small>🚨 Alertas Activas</small>
+            <div class="valor-dato" style="color: {{ alertas_municipio|yesno:'#e74c3c,#27ae60' }};">
+                {{ alertas_municipio }}
+            </div>
         </div>
         <div class="status-item">
             <small>⏰ Última Actualización</small>
@@ -23,48 +29,71 @@
 <div class="card">
     <h2>📊 Datos en Tiempo Real - {{ municipio.nombre|title }}</h2>
     <div id="datos-actuales">
+        {% if datos_actuales.temperatura or datos_actuales.humedad or datos_actuales.iluminacion %}
+            <div class="datos-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+                {% if datos_actuales.temperatura %}
+                <div class="dato-item">
+                    <small>🌡️ Temperatura</small>
+                    <div class="valor-dato">{{ datos_actuales.temperatura }}°C</div>
+                </div>
+                {% endif %}
+                {% if datos_actuales.humedad %}
+                <div class="dato-item">
+                    <small>💧 Humedad</small>
+                    <div class="valor-dato">{{ datos_actuales.humedad }}%</div>
+                </div>
+                {% endif %}
+                {% if datos_actuales.iluminacion %}
+                <div class="dato-item">
+                    <small>💡 Iluminación</small>
+                    <div class="valor-dato">{{ datos_actuales.iluminacion }} lx</div>
+                </div>
+                {% endif %}
+            </div>
+        {% else %}
+            <div class="loading-card">
+                <h3>📡 Esperando datos MQTT</h3>
+                <p>No se han recibido datos para {{ municipio.nombre|title }} aún</p>
+                <small>Los datos aparecerán automáticamente cuando lleguen por MQTT</small>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Datos Históricos -->
+<div class="card">
+    <h2>📈 Historial Reciente (Últimas 24h) - {{ municipio.nombre|title }}</h2>
+    {% if datos_historicos %}
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Tipo de Dato</th>
+                        <th>Valor</th>
+                        <th>Fecha/Hora</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for dato in datos_historicos %}
+                    <tr>
+                        <td>{{ dato.get_tipo_dato_display }}</td>
+                        <td>{{ dato.valor }} 
+                            {% if dato.tipo_dato == 'temperatura' %}°C
+                            {% elif dato.tipo_dato == 'humedad' %}%
+                            {% elif dato.tipo_dato == 'iluminacion' %}lx
+                            {% endif %}
+                        </td>
+                        <td>{{ dato.timestamp|date:"d/m/Y H:i:s" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
         <div class="loading-card">
-            <h3>⏳ Cargando datos para {{ municipio.nombre|title }}...</h3>
-            <p>Esperando datos MQTT para este municipio</p>
+            <p>No hay datos históricos para mostrar</p>
         </div>
-    </div>
-</div>
-
-<!-- Gráficas Específicas del Municipio -->
-<div class="card">
-    <h2>📈 Historial - {{ municipio.nombre|title }}</h2>
-    
-    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));">
-        <div>
-            <h3>🌡️ Temperatura (°C)</h3>
-            <div class="chart-container">
-                <canvas id="chart-temperatura"></canvas>
-            </div>
-        </div>
-        <div>
-            <h3>💧 Humedad (%)</h3>
-            <div class="chart-container">
-                <canvas id="chart-humedad"></canvas>
-            </div>
-        </div>
-        <div>
-            <h3>💡 Iluminación (lux)</h3>
-            <div class="chart-container">
-                <canvas id="chart-iluminacion"></canvas>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Información del Municipio -->
-<div class="card">
-    <h2>ℹ️ Información</h2>
-    <div class="info-panel">
-        <p><strong>🏙️ Municipio:</strong> {{ municipio.nombre|title }}</p>
-        <p><strong>🔢 Código:</strong> {{ municipio.codigo }}</p>
-        <p><strong>📅 Registrado:</strong> {{ municipio.id }}</p>
-        <p><strong>🎯 Tópico MQTT:</strong> sonora/{{ municipio.nombre }}/[tipo_dato]</p>
-    </div>
+    {% endif %}
 </div>
 
 <!-- Botón de volver -->
@@ -78,7 +107,6 @@
 {% block scripts %}
 <script>
     const municipioNombre = "{{ municipio.nombre }}";
-    console.log(`🚀 Inicializando vista para municipio: ${municipioNombre}`);
     
     // Actualizar timestamp
     function updateTimestamp() {
@@ -89,113 +117,84 @@
     setInterval(updateTimestamp, 1000);
     updateTimestamp();
     
-    // Cargar datos del municipio
+    // Cargar datos del municipio cada 10 segundos
     async function loadMunicipioData() {
         try {
-            console.log(`📡 Solicitando datos para: ${municipioNombre}`);
-            const response = await fetch(`/api/datos-tiempo-real/`);
-            
-            if (!response.ok) {
-                throw new Error('Error en la respuesta del servidor');
-            }
-            
+            const response = await fetch(`/api/datos-tiempo-real/?municipio=${municipioNombre}`);
             const data = await response.json();
-            console.log(`📊 Datos recibidos:`, data);
             
-            updateDatosActuales(data);
-            updateTotalDatos(data);
-            
+            if (data.success && data.data[municipioNombre]) {
+                updateDatosActuales(data.data[municipioNombre]);
+            }
         } catch (error) {
             console.error('Error cargando datos del municipio:', error);
-            showError('Error conectando con el servidor');
         }
     }
     
-    function updateDatosActuales(data) {
+    function updateDatosActuales(datos) {
         const container = document.getElementById('datos-actuales');
-        const municipioData = data[municipioNombre] || {};
         
-        console.log(`📋 Datos para ${municipioNombre}:`, municipioData);
+        const temp = datos.temperatura !== undefined ? datos.temperatura : '--';
+        const hum = datos.humedad !== undefined ? datos.humedad : '--';
+        const lux = datos.iluminacion !== undefined ? datos.iluminacion : '--';
         
-        const temp = municipioData.temperatura !== undefined ? municipioData.temperatura : '--';
-        const hum = municipioData.humedad !== undefined ? municipioData.humedad : '--';
-        const lux = municipioData.iluminacion !== undefined ? municipioData.iluminacion : '--';
-        
-        // Verificar si hay datos reales
-        const hasRealData = temp !== '--' || hum !== '--' || lux !== '--';
-        
-        if (!hasRealData) {
-            container.innerHTML = `
-                <div class="loading-card">
-                    <h3>📡 Esperando datos MQTT</h3>
-                    <p>No se han recibido datos para ${municipioNombre} aún</p>
-                    <small>Los datos aparecerán cuando el profesor publique en: sonora/${municipioNombre}/[tipo_dato]</small>
-                </div>
-            `;
-            return;
+        if (temp === '--' && hum === '--' && lux === '--') {
+            return; // No actualizar si no hay datos nuevos
         }
         
         container.innerHTML = `
             <div class="datos-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
                 <div class="dato-item">
                     <small>🌡️ Temperatura</small>
-                    <div class="valor-dato ${getTempColor(temp)}">
-                        ${temp !== '--' ? temp + '°C' : '--'}
-                    </div>
+                    <div class="valor-dato">${temp !== '--' ? temp + '°C' : '--'}</div>
                 </div>
                 <div class="dato-item">
                     <small>💧 Humedad</small>
-                    <div class="valor-dato ${getHumColor(hum)}">
-                        ${hum !== '--' ? hum + '%' : '--'}
-                    </div>
+                    <div class="valor-dato">${hum !== '--' ? hum + '%' : '--'}</div>
                 </div>
                 <div class="dato-item">
                     <small>💡 Iluminación</small>
-                    <div class="valor-dato">
-                        ${lux !== '--' ? lux + ' lx' : '--'}
-                    </div>
+                    <div class="valor-dato">${lux !== '--' ? lux + ' lx' : '--'}</div>
                 </div>
             </div>
             <small class="timestamp">Actualizado: ${new Date().toLocaleTimeString('es-MX')}</small>
         `;
     }
     
-    function updateTotalDatos(data) {
-        const municipioData = data[municipioNombre] || {};
-        const total = Object.values(municipioData).filter(val => val !== undefined && val !== '--').length;
-        document.getElementById('total-datos').textContent = total;
-    }
-    
-    function showError(message) {
-        const container = document.getElementById('datos-actuales');
-        container.innerHTML = `
-            <div class="error-card">
-                <h3>❌ Error</h3>
-                <p>${message}</p>
-            </div>
-        `;
-    }
-    
-    function getTempColor(temp) {
-        if (temp === '--') return '';
-        if (temp > 35) return 'high-temp';
-        if (temp < 20) return 'low-temp';
-        return 'normal-temp';
-    }
-    
-    function getHumColor(hum) {
-        if (hum === '--') return '';
-        if (hum > 70) return 'high-hum';
-        if (hum < 30) return 'low-hum';
-        return 'normal-hum';
-    }
-    
-    // Cargar datos iniciales y actualizar cada 3 segundos
-    console.log(`🔄 Iniciando actualizaciones para ${municipioNombre}`);
+    // Cargar datos iniciales y actualizar cada 10 segundos
     loadMunicipioData();
-    setInterval(loadMunicipioData, 3000);
+    setInterval(loadMunicipioData, 10000);
 </script>
 
-<!-- Inicializar gráficas si el archivo existe -->
-<script src="/static/monitoreo/js/charts.js"></script>
+<style>
+    .table-container {
+        overflow-x: auto;
+        margin: 1rem 0;
+    }
+    
+    .data-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: white;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    
+    .data-table th {
+        background: #667eea;
+        color: white;
+        padding: 1rem;
+        text-align: left;
+    }
+    
+    .data-table td {
+        padding: 0.8rem 1rem;
+        border-bottom: 1px solid #e9ecef;
+    }
+    
+    .data-table tr:hover {
+        background: #f8f9fa;
+    }
+</style>
 {% endblock %}
