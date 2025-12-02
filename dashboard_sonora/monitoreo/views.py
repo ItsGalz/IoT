@@ -14,19 +14,20 @@ from .auth import es_administrador, es_usuario_avanzado
 
 def dashboard(request):
     """Vista principal del dashboard"""
-    # Obtener estadísticas para el dashboard
+    # Obtener estadísticas
     total_municipios = Municipio.objects.count()
     total_datos = DatoSensor.objects.count()
     alertas_activas = Alerta.objects.filter(leida=False).count()
     
-    # Lista de municipios predefinidos
+    # Lista de municipios para el template
     municipios_lista = ['hermosillo', 'nogales', 'ciudad_obregon', 'navojoa', 'guaymas']
     
     context = {
-        'municipios': municipios_lista,  # Agregar esta línea
+        'municipios': municipios_lista,
         'total_municipios': total_municipios,
         'total_datos': total_datos,
         'alertas_activas': alertas_activas,
+        'user': request.user,  # Asegurar que el usuario esté en el contexto
     }
     return render(request, 'monitoreo/dashboard.html', context)
 
@@ -80,44 +81,71 @@ def municipio_detalle(request, municipio_nombre):
 def datos_tiempo_real(request):
     """API para obtener datos en tiempo real - VERSIÓN CORREGIDA"""
     try:
-        # 1. SIEMPRE verificar primero la BD para datos frescos
         from django.db.models import Max
         
         municipios_validos = ['hermosillo', 'nogales', 'ciudad_obregon', 'navojoa', 'guaymas']
-        tipos_validos = ['temperatura', 'humedad', 'iluminacion']
+        tipos_validos = ['temperatura', 'humedad', 'radiacion']
+        
+       
+        mapeo_mqtt = {
+            'ciudad_obregon': 'cajeme',  
+        }
         
         ultimos_datos = {}
         
-        # Obtener los ÚLTIMOS datos de cada combinación municipio-tipo
-        for municipio in municipios_validos:
+        for municipio_display in municipios_validos:
+            # Determinar qué nombre buscar en la BD
+            municipio_bd = mapeo_mqtt.get(municipio_display, municipio_display)
+            
             for tipo in tipos_validos:
                 try:
                     # Buscar el registro más reciente
                     ultimo_dato = DatoSensor.objects.filter(
-                        municipio__nombre=municipio,
+                        municipio__nombre=municipio_bd,
                         tipo_dato=tipo
                     ).order_by('-timestamp').first()
                     
                     if ultimo_dato:
-                        if municipio not in ultimos_datos:
-                            ultimos_datos[municipio] = {}
-                        ultimos_datos[municipio][tipo] = ultimo_dato.valor
+                        if municipio_display not in ultimos_datos:
+                            ultimos_datos[municipio_display] = {}
+                        ultimos_datos[municipio_display][tipo] = ultimo_dato.valor
+                    else:
+                        # Si no encuentra datos con el nombre mapeado, intentar con el nombre original
+                        if municipio_bd != municipio_display:
+                            ultimo_dato = DatoSensor.objects.filter(
+                                municipio__nombre=municipio_display,
+                                tipo_dato=tipo
+                            ).order_by('-timestamp').first()
+                            if ultimo_dato:
+                                if municipio_display not in ultimos_datos:
+                                    ultimos_datos[municipio_display] = {}
+                                ultimos_datos[municipio_display][tipo] = ultimo_dato.valor
+                                
                 except Exception as e:
-                    print(f"Error obteniendo {municipio}.{tipo}: {e}")
+                    print(f"Error obteniendo {municipio_display}.{tipo}: {e}")
                     continue
         
         print(f"📡 Datos desde BD: {len(ultimos_datos)} municipios")
         
-        # 2. También verificar cache (por si acaso)
+        # También verificar cache
         cache_datos = cache.get('ultimos_datos', {})
         if cache_datos:
             print(f"📡 También hay datos en cache: {len(cache_datos)} municipios")
-            # Combinar ambos (el cache podría tener datos más recientes)
-            for municipio, datos in cache_datos.items():
-                if municipio not in ultimos_datos:
-                    ultimos_datos[municipio] = {}
-                for tipo, valor in datos.items():
-                    ultimos_datos[municipio][tipo] = valor
+            # Procesar cache con el mismo mapeo
+            for municipio_cache, datos in cache_datos.items():
+                # Encontrar el municipio de display correspondiente
+                municipio_display = None
+                if municipio_cache in ['cajeme']:
+                    municipio_display = 'ciudad_obregon'
+                elif municipio_cache in municipios_validos:
+                    municipio_display = municipio_cache
+                
+                if municipio_display:
+                    if municipio_display not in ultimos_datos:
+                        ultimos_datos[municipio_display] = {}
+                    for tipo, valor in datos.items():
+                        if tipo in tipos_validos:
+                            ultimos_datos[municipio_display][tipo] = valor
         
         return JsonResponse({
             'success': True,

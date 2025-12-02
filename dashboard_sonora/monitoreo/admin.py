@@ -1,6 +1,8 @@
 from django.contrib import admin
 from django.utils.html import format_html
 from .models import Municipio, DatoSensor, Alerta
+from django.utils import timezone
+from datetime import timedelta
 
 @admin.register(Municipio)
 class MunicipioAdmin(admin.ModelAdmin):
@@ -11,11 +13,11 @@ class MunicipioAdmin(admin.ModelAdmin):
     actions = ['activar_municipios', 'desactivar_municipios']
     
     def total_datos(self, obj):
-        return obj.datosensor_set.count()
+        return DatoSensor.objects.filter(municipio=obj).count()
     total_datos.short_description = '📊 Total Datos'
     
     def ultima_actualizacion(self, obj):
-        ultimo_dato = obj.datosensor_set.order_by('-timestamp').first()
+        ultimo_dato = DatoSensor.objects.filter(municipio=obj).order_by('-timestamp').first()
         return ultimo_dato.timestamp if ultimo_dato else 'Nunca'
     ultima_actualizacion.short_description = '🕒 Última Actualización'
     
@@ -31,48 +33,52 @@ class MunicipioAdmin(admin.ModelAdmin):
 
 @admin.register(DatoSensor)
 class DatoSensorAdmin(admin.ModelAdmin):
-    list_display = ['municipio', 'tipo_dato', 'valor_formateado', 'timestamp', 'es_reciente']
-    list_filter = ['tipo_dato', 'municipio', 'timestamp']
+    list_display = ['municipio', 'temperatura_formateada', 'humedad_formateada', 
+                    'radiacion_formateada', 'timestamp', 'es_reciente']
+    list_filter = ['municipio', 'timestamp']
     search_fields = ['municipio__nombre']
     readonly_fields = ['timestamp']
     date_hierarchy = 'timestamp'
     
-    def valor_formateado(self, obj):
-        color = '#e74c3c' if self._es_valor_extremo(obj) else '#27ae60'
-        return format_html(
-            '<span style="color: {}; font-weight: bold;">{}</span>',
-            color,
-            f"{obj.valor} {self._get_unidad(obj.tipo_dato)}"
-        )
-    valor_formateado.short_description = '📈 Valor'
+    def temperatura_formateada(self, obj):
+        if obj.temperatura is not None:
+            color = '#e74c3c' if obj.temperatura > 35 or obj.temperatura < 15 else '#27ae60'
+            return format_html(
+                '<span style="color: {}; font-weight: bold;">{} °C</span>',
+                color,
+                f"{obj.temperatura:.1f}"
+            )
+        return '--'
+    temperatura_formateada.short_description = '🌡️ Temperatura'
+    
+    def humedad_formateada(self, obj):
+        if obj.humedad is not None:
+            color = '#e74c3c' if obj.humedad > 80 or obj.humedad < 20 else '#27ae60'
+            return format_html(
+                '<span style="color: {}; font-weight: bold;">{} %</span>',
+                color,
+                f"{obj.humedad:.1f}"
+            )
+        return '--'
+    humedad_formateada.short_description = '💧 Humedad'
+    
+    def radiacion_formateada(self, obj):
+        if obj.radiacion is not None:
+            color = '#e74c3c' if obj.radiacion > 1200 else '#27ae60'
+            return format_html(
+                '<span style="color: {}; font-weight: bold;">{} W/m²</span>',
+                color,
+                f"{obj.radiacion:.1f}"
+            )
+        return '--'
+    radiacion_formateada.short_description = '☀️ Radiación'
     
     def es_reciente(self, obj):
-        from django.utils import timezone
-        from datetime import timedelta
-        es_reciente = timezone.now() - obj.timestamp < timedelta(hours=1)
+        es_reciente = timezone.now() - obj.timestamp < timedelta(minutes=5)
         icono = '🟢' if es_reciente else '⚫'
-        return format_html('<span style="font-size: 1.2em;">{}</span>', icono)
-    es_reciente.short_description = '🕒 Reciente'
-    
-    def _es_valor_extremo(self, obj):
-        umbrales = {
-            'temperatura': (15, 40),
-            'humedad': (20, 80),
-            'iluminacion': (100, 2000)
-        }
-        if obj.tipo_dato in umbrales:
-            min_val, max_val = umbrales[obj.tipo_dato]
-            return obj.valor < min_val or obj.valor > max_val
-        return False
-    
-    def _get_unidad(self, tipo_dato):
-        unidades = {
-            'temperatura': '°C',
-            'humedad': '%',
-            'iluminacion': 'lx',
-            'presion': 'hPa'
-        }
-        return unidades.get(tipo_dato, '')
+        texto = 'Ahora' if es_reciente else 'Antiguo'
+        return format_html('<span style="font-size: 1.2em;">{} {}</span>', icono, texto)
+    es_reciente.short_description = '🕒 Estado'
     
     def has_add_permission(self, request):
         return False  # Los datos solo vienen de MQTT
@@ -88,17 +94,29 @@ class AlertaAdmin(admin.ModelAdmin):
     
     def valor_formateado(self, obj):
         color = '#e74c3c' if obj.tipo_alerta == 'ALTO' else '#3498db'
+        
+        # Obtener unidad según tipo de dato
+        unidades = {
+            'temperatura': '°C',
+            'humedad': '%',
+            'radiacion': 'W/m²',
+            'iluminacion': 'lx',
+            'presion': 'hPa'
+        }
+        unidad = unidades.get(obj.tipo_dato, '')
+        
         return format_html(
-            '<span style="color: {}; font-weight: bold;">{}</span>',
+            '<span style="color: {}; font-weight: bold;">{} {}</span>',
             color,
-            f"{obj.valor} {self._get_unidad(obj.tipo_dato)}"
+            f"{obj.valor:.1f}",
+            unidad
         )
     valor_formateado.short_description = '📊 Valor'
     
     def acciones(self, obj):
         if not obj.leida:
             return format_html(
-                '<a class="button" href="/admin/monitoreo/alerta/{}/change/">👁️ Ver</a>',
+                '<a class="button" href="/admin/monitoreo/alerta/{}/change/" style="background: #667eea; color: white; padding: 5px 10px; border-radius: 4px; text-decoration: none;">👁️ Ver</a>',
                 obj.id
             )
         return '✅ Leída'
@@ -113,14 +131,6 @@ class AlertaAdmin(admin.ModelAdmin):
         updated = queryset.update(leida=False)
         self.message_user(request, f'✅ {updated} alertas marcadas como no leídas')
     marcar_como_no_leidas.short_description = "Marcar alertas seleccionadas como no leídas"
-    
-    def _get_unidad(self, tipo_dato):
-        unidades = {
-            'temperatura': '°C',
-            'humedad': '%',
-            'iluminacion': 'lx'
-        }
-        return unidades.get(tipo_dato, '')
 
 # Personalizar el admin site
 admin.site.site_header = "Dashboard IoT Sonora - Administración"

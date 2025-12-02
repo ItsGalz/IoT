@@ -17,8 +17,12 @@ class DatoSensor(models.Model):
     TIPO_DATO_CHOICES = [
         ('temperatura', 'Temperatura'),
         ('humedad', 'Humedad'),
+        ('radiacion', 'Radiación Solar'),
         ('iluminacion', 'Iluminación'),
-        ('presion', 'Presión'),
+        ('viento', 'Velocidad del Viento'),
+        ('presion', 'Presión Atmosférica'),
+        ('uv_index', 'Índice UV'),
+        ('calidad_aire', 'Calidad del Aire'),
     ]
     
     municipio = models.ForeignKey(Municipio, on_delete=models.CASCADE)

@@ -22,19 +22,105 @@
         .header {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
-            padding: 2rem;
-            text-align: center;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
             box-shadow: 0 4px 6px rgba(0,0,0,0.1);
         }
 
-        .header h1 {
-            font-size: 2.5rem;
-            margin-bottom: 0.5rem;
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
         }
 
-        .header p {
-            font-size: 1.1rem;
-            opacity: 0.9;
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .logo h1 {
+            font-size: 1.8rem;
+            margin: 0;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .auth-section {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .username {
+            font-weight: 600;
+        }
+
+        .auth-btn {
+            background: white;
+            color: #667eea;
+            border: none;
+            padding: 0.5rem 1.5rem;
+            border-radius: 25px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .auth-btn:hover {
+            background: #f8f9fa;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+        .logout-btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 5px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .logout-btn:hover {
+            background: #c0392b;
+        }
+
+        .alerts-indicator {
+            position: relative;
+            cursor: pointer;
+            padding: 0.5rem;
+        }
+
+        .alerts-badge {
+            background: #e74c3c;
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: bold;
+            position: absolute;
+            top: -2px;
+            right: -2px;
         }
 
         .container {
@@ -60,143 +146,209 @@
             padding-bottom: 0.5rem;
         }
 
-        .grid {
-            display: grid;
-            gap: 2rem;
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
         }
 
-        .municipio-card {
-            border-left: 5px solid #667eea;
-            transition: all 0.3s ease;
-            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-        }
-
-        .municipio-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
-        }
-
-        .municipio-card h3 {
-            color: #495057;
-            margin-bottom: 1rem;
-            font-size: 1.3rem;
-        }
-
-        .datos-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 1rem;
-            margin: 1rem 0;
-        }
-
-        .dato-item {
-            text-align: center;
-            padding: 1rem;
+        .modal-content {
             background: white;
-            border-radius: 10px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            border-radius: 15px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
         }
 
-        .dato-item small {
-            display: block;
+        .modal-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1.5rem;
+            border-radius: 15px 15px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            color: white;
+            border: none;
+        }
+
+        .close-modal {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 0.5rem;
+        }
+
+        .modal-body {
+            padding: 2rem;
+        }
+
+        /* Alert Items */
+        .alert-item {
+            background: #fff3cd;
+            border-left: 4px solid #e74c3c;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            border-radius: 8px;
+            border: 1px solid #ffeaa7;
+        }
+
+        .alert-item.low {
+            border-left-color: #3498db;
+            background: #e7f3ff;
+        }
+
+        .alert-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
             margin-bottom: 0.5rem;
-            color: #6c757d;
+        }
+
+        .alert-title {
             font-weight: 600;
+            color: #856404;
+        }
+
+        .alert-item.low .alert-title {
+            color: #0c5460;
+        }
+
+        .alert-time {
+            font-size: 0.8rem;
+            color: #6c757d;
+        }
+
+        .alert-message {
+            color: #856404;
+            margin-bottom: 0.5rem;
+        }
+
+        .alert-item.low .alert-message {
+            color: #0c5460;
+        }
+
+        .mark-read-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 0.3rem 0.8rem;
+            border-radius: 4px;
+            cursor: pointer;
             font-size: 0.9rem;
         }
 
-        .valor-dato {
-            font-size: 1.8rem;
-            font-weight: bold;
-            color: #667eea;
+        /* Form Styles */
+        .form-group {
+            margin-bottom: 1.5rem;
         }
 
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #495057;
+            font-weight: 600;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 0.8rem;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 1rem;
+            justify-content: flex-end;
+            margin-top: 2rem;
+        }
+
+        /* Dashboard specific styles */
         .high-temp { color: #e74c3c; }
         .low-temp { color: #3498db; }
         .normal-temp { color: #27ae60; }
-
+        
         .high-hum { color: #3498db; }
         .low-hum { color: #e67e22; }
         .normal-hum { color: #27ae60; }
-
-        .timestamp {
-            display: block;
-            text-align: center;
-            color: #6c757d;
-            font-size: 0.8rem;
-            margin-top: 0.5rem;
-            font-style: italic;
+        
+        .high-rad { color: #e67e22; }
+        .low-rad { color: #3498db; }
+        .normal-rad { color: #2ecc71; }
+        
+        .municipio-selector {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
         }
-
-        .chart-container {
-            position: relative;
-            height: 300px;
-            width: 100%;
-            margin: 1rem 0;
-        }
-
-        .loading-card, .error-card {
-            text-align: center;
-            padding: 3rem 2rem;
-            background: #f8f9fa;
-            border-radius: 10px;
-            border: 2px dashed #dee2e6;
-        }
-
-        .loading-card h3, .error-card h3 {
-            margin-bottom: 1rem;
-            color: #6c757d;
-        }
-
-        .info-panel {
-            background: #e7f3ff;
-            padding: 1.5rem;
-            border-radius: 10px;
-            border-left: 4px solid #667eea;
-        }
-
-        .info-panel p {
-            margin-bottom: 0.5rem;
-        }
-
-        .info-panel strong {
+        
+        .municipio-dropdown {
+            padding: 0.8rem 1.5rem;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            font-size: 1rem;
+            background: white;
             color: #495057;
+            min-width: 200px;
+            cursor: pointer;
         }
-
-        /* Responsive */
-        @media (max-width: 768px) {
-            .container {
-                padding: 1rem;
-            }
-            
-            .card {
-                padding: 1.5rem;
-            }
-            
-            .grid {
-                grid-template-columns: 1fr;
-            }
-            
-            .datos-grid {
-                grid-template-columns: 1fr;
-            }
-            
-            .valor-dato {
-                font-size: 1.5rem;
-            }
-            
-            .header h1 {
-                font-size: 2rem;
-            }
+        
+        .export-buttons {
+            display: flex;
+            gap: 1rem;
         }
-
-        /* Estados del sistema */
+        
+        .export-btn {
+            padding: 0.8rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .chart-container {
+            height: 250px;
+            width: 100%;
+        }
+        
         .status-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
             gap: 1rem;
         }
-
+        
         .status-item {
             text-align: center;
             padding: 1rem;
@@ -204,12 +356,108 @@
             border-radius: 10px;
             border: 2px solid #e9ecef;
         }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 1.5rem;
+        }
+        
+        .grafica-item {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            border: 1px solid #e9ecef;
+        }
+        
+        .dato-actual {
+            text-align: center;
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid #e9ecef;
+        }
+        
+        .dato-actual small {
+            display: block;
+            color: #6c757d;
+            margin-bottom: 0.5rem;
+        }
+        
+        .valor-dato {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #495057;
+        }
+        
+        .municipio-info {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid #e9ecef;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        
+        .municipio-info small {
+            color: #6c757d;
+            font-size: 0.85rem;
+        }
+        
+        .info-panel {
+            line-height: 1.8;
+        }
+        
+        .info-panel p {
+            margin-bottom: 0.5rem;
+        }
+        
+        .info-panel code {
+            background: #f8f9fa;
+            padding: 0.2rem 0.4rem;
+            border-radius: 4px;
+            font-family: monospace;
+            color: #e83e8c;
+        }
+        
+        .timestamp {
+            color: #6c757d;
+            font-size: 0.9rem;
+            margin-bottom: 1.5rem;
+            font-style: italic;
+        }
+        
+        .loading-card {
+            text-align: center;
+            padding: 2rem;
+            color: #6c757d;
+        }
     </style>
 </head>
 <body>
     <div class="header">
-        <h1>🌵 Dashboard IoT - Monitoreo Sonora</h1>
-        <p>Monitoreo en tiempo real de variables climáticas</p>
+        <div class="header-content">
+            <div class="logo">
+                <h1>🌵 Dashboard IoT - Monitoreo Sonora</h1>
+            </div>
+            <div class="header-controls">
+                <div class="alerts-indicator" onclick="mostrarModalAlertas()">
+                    <span style="font-size: 1.5rem;">🔔</span>
+                    <div class="alerts-badge" id="header-alertas-badge">0</div>
+                </div>
+                <div class="auth-section" id="auth-section">
+                    {% if user.is_authenticated %}
+                    <div class="user-info">
+                        <span class="username">👤 {{ user.username }}</span>
+                        <button class="logout-btn" onclick="logout()">Cerrar Sesión</button>
+                    </div>
+                    {% else %}
+                    <button class="auth-btn" id="btnLoginHeader">Iniciar Sesión</button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
     </div>
     
     <div class="container">
@@ -218,8 +466,366 @@
         {% endblock %}
     </div>
 
+    <!-- Modal de Login -->
+    <div id="login-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>🔐 Iniciar Sesión</h2>
+                <button class="close-modal" id="closeLoginModal">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="login-form">
+                    <div class="form-group">
+                        <label for="login-username">Usuario:</label>
+                        <input type="text" id="login-username" placeholder="Ingresa tu usuario" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="login-password">Contraseña:</label>
+                        <input type="password" id="login-password" placeholder="Ingresa tu contraseña" required>
+                    </div>
+                    <div id="login-error" style="color: #e74c3c; margin-bottom: 1rem; display: none;">
+                        ❌ Usuario o contraseña incorrectos
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" id="cancelLoginBtn" style="background: #6c757d; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer;">Cancelar</button>
+                        <button type="submit" style="background: #667eea; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer;">Ingresar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Alertas -->
+    <div id="alertas-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>🚨 Alertas del Sistema</h2>
+                <button class="close-modal" id="closeAlertasModal">×</button>
+            </div>
+            <div class="modal-body">
+                <div id="alertas-lista">
+                    <div class="loading-card">
+                        <h3>Cargando alertas...</h3>
+                        <p>Esperando datos de alertas</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     {% block scripts %}
     <!-- Los scripts específicos de cada página van aquí -->
+    <script>
+        // ============ FUNCIONES BÁSICAS ============
+        
+        // 1. Función para mostrar modal de login
+        function mostrarModalLogin() {
+            console.log('mostrarModalLogin llamada');
+            const modal = document.getElementById('login-modal');
+            if (modal) {
+                modal.style.display = 'flex';
+                console.log('Modal mostrado');
+            }
+        }
+        
+        // 2. Función para ocultar modal de login
+        function ocultarModalLogin() {
+            const modal = document.getElementById('login-modal');
+            if (modal) {
+                modal.style.display = 'none';
+                const errorElement = document.getElementById('login-error');
+                if (errorElement) {
+                    errorElement.style.display = 'none';
+                }
+            }
+        }
+        
+        // 3. Función para mostrar modal de alertas
+        function mostrarModalAlertas() {
+            const modal = document.getElementById('alertas-modal');
+            if (modal) {
+                modal.style.display = 'flex';
+                cargarAlertasModal();
+            }
+        }
+        
+        // 4. Función para ocultar modal de alertas
+        function ocultarModalAlertas() {
+            const modal = document.getElementById('alertas-modal');
+            if (modal) {
+                modal.style.display = 'none';
+            }
+        }
+        
+        // 5. Cargar alertas para el badge
+        async function cargarAlertasBadge() {
+            try {
+                const response = await fetch('/api/alertas/');
+                
+                if (!response.ok) throw new Error('Error cargando alertas');
+                
+                const result = await response.json();
+                
+                if (result.success && result.alertas) {
+                    actualizarBadgeAlertas(result.alertas);
+                }
+                
+            } catch (error) {
+                console.error('Error cargando alertas:', error);
+            }
+        }
+        
+        function actualizarBadgeAlertas(alertas) {
+            const badge = document.getElementById('header-alertas-badge');
+            const badgeResumen = document.getElementById('alertas-activas');
+            
+            if (!alertas || alertas.length === 0) {
+                if (badge) badge.textContent = '0';
+                if (badgeResumen) badgeResumen.textContent = '0';
+                return;
+            }
+            
+            // Contar solo alertas NO leídas
+            let alertasActivas = 0;
+            alertas.forEach(alerta => {
+                if (!alerta.leida) {
+                    alertasActivas++;
+                }
+            });
+            
+            if (badge) {
+                badge.textContent = alertasActivas;
+                if (alertasActivas > 0) {
+                    badge.style.background = '#e74c3c';
+                } else {
+                    badge.style.background = '#95a5a6';
+                }
+            }
+            
+            if (badgeResumen) {
+                badgeResumen.textContent = alertasActivas;
+                if (alertasActivas > 0) {
+                    badgeResumen.style.color = '#e74c3c';
+                } else {
+                    badgeResumen.style.color = '#27ae60';
+                }
+            }
+        }
+        
+        // 6. Configurar todo cuando el DOM esté listo
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('DOM cargado - Configurando eventos');
+            
+            // A. Configurar botón de login en el HEADER
+            const btnLoginHeader = document.getElementById('btnLoginHeader');
+            if (btnLoginHeader) {
+                console.log('Botón header encontrado');
+                btnLoginHeader.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    mostrarModalLogin();
+                });
+            }
+            
+            // B. Configurar botón de login en la TARJETA (si existe)
+            const btnLoginCard = document.getElementById('btnLoginCard');
+            if (btnLoginCard) {
+                console.log('Botón card encontrado');
+                btnLoginCard.addEventListener('click', function() {
+                    mostrarModalLogin();
+                });
+            }
+            
+            // C. Configurar botones de cerrar modales
+            const closeLoginBtn = document.getElementById('closeLoginModal');
+            if (closeLoginBtn) {
+                closeLoginBtn.addEventListener('click', ocultarModalLogin);
+            }
+            
+            const closeAlertasBtn = document.getElementById('closeAlertasModal');
+            if (closeAlertasBtn) {
+                closeAlertasBtn.addEventListener('click', ocultarModalAlertas);
+            }
+            
+            // D. Configurar botón cancelar
+            const cancelLoginBtn = document.getElementById('cancelLoginBtn');
+            if (cancelLoginBtn) {
+                cancelLoginBtn.addEventListener('click', ocultarModalLogin);
+            }
+            
+            // E. Cerrar modales al hacer clic fuera
+            document.querySelectorAll('.modal').forEach(modal => {
+                modal.addEventListener('click', function(e) {
+                    if (e.target === this) {
+                        this.style.display = 'none';
+                    }
+                });
+            });
+            
+            // F. Configurar formulario de login
+            const loginForm = document.getElementById('login-form');
+            if (loginForm) {
+                loginForm.addEventListener('submit', async function(e) {
+                    e.preventDefault();
+                    
+                    const username = document.getElementById('login-username').value;
+                    const password = document.getElementById('login-password').value;
+                    const errorElement = document.getElementById('login-error');
+                    
+                    try {
+                        const response = await fetch('/login/', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/x-www-form-urlencoded',
+                                'X-CSRFToken': getCookie('csrftoken')
+                            },
+                            body: `username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`
+                        });
+                        
+                        if (response.ok) {
+                            window.location.reload();
+                        } else {
+                            if (errorElement) {
+                                errorElement.style.display = 'block';
+                            }
+                        }
+                    } catch (error) {
+                        console.error('Error en login:', error);
+                        if (errorElement) {
+                            errorElement.style.display = 'block';
+                        }
+                    }
+                });
+            }
+            
+            // G. Hacer funciones disponibles globalmente
+            window.mostrarModalLogin = mostrarModalLogin;
+            window.ocultarModalLogin = ocultarModalLogin;
+            window.mostrarModalAlertas = mostrarModalAlertas;
+            window.ocultarModalAlertas = ocultarModalAlertas;
+            window.cargarAlertasBadge = cargarAlertasBadge;
+        });
+        
+        // 7. Función logout
+        async function logout() {
+            try {
+                await fetch('/logout/', {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken')
+                    }
+                });
+                window.location.reload();
+            } catch (error) {
+                console.error('Error en logout:', error);
+            }
+        }
+        
+        // 8. Helper para obtener CSRF token
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+        
+        // 9. Cargar alertas en el modal
+        async function cargarAlertasModal() {
+            const lista = document.getElementById('alertas-lista');
+            if (!lista) return;
+            
+            lista.innerHTML = '<div class="loading-card"><h3>Cargando alertas...</h3><p>Esperando datos de alertas</p></div>';
+            
+            try {
+                const response = await fetch('/api/alertas/');
+                const result = await response.json();
+                
+                if (result.success && result.alertas) {
+                    // Actualizar badge primero
+                    actualizarBadgeAlertas(result.alertas);
+                    
+                    if (result.alertas.length > 0) {
+                        let html = '';
+                        
+                        result.alertas.forEach(alerta => {
+                            const tipoClase = alerta.tipo_alerta === 'ALTO' ? 'high' : 'low';
+                            const fecha = new Date(alerta.timestamp).toLocaleString('es-MX');
+                            
+                            html += `
+                                <div class="alert-item ${tipoClase}">
+                                    <div class="alert-header">
+                                        <div class="alert-title">${alerta.municipio__nombre} - ${alerta.tipo_dato}</div>
+                                        <div class="alert-time">${fecha}</div>
+                                    </div>
+                                    <div class="alert-message">${alerta.mensaje}</div>
+                                    ${alerta.leida ? '' : `
+                                        <button class="mark-read-btn" onclick="marcarAlertaLeida(${alerta.id})">
+                                            Marcar como leída
+                                        </button>
+                                    `}
+                                </div>
+                            `;
+                        });
+                        
+                        lista.innerHTML = html;
+                    } else {
+                        lista.innerHTML = `
+                            <div class="loading-card">
+                                <h3>No hay alertas activas</h3>
+                                <p>Todos los parámetros están dentro de los rangos normales</p>
+                            </div>
+                        `;
+                    }
+                } else {
+                    lista.innerHTML = `
+                        <div class="loading-card">
+                            <h3>No hay alertas</h3>
+                            <p>No se encontraron alertas en el sistema</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error cargando alertas:', error);
+                lista.innerHTML = '<div class="error">Error cargando alertas</div>';
+            }
+        }
+        
+        // 10. Marcar alerta como leída
+        async function marcarAlertaLeida(alertaId) {
+            try {
+                const response = await fetch(`/api/alertas/${alertaId}/leida/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCookie('csrftoken')
+                    }
+                });
+                
+                if (response.ok) {
+                    cargarAlertasModal();
+                    // Actualizar badge
+                    const badge = document.getElementById('header-alertas-badge');
+                    if (badge && badge.textContent > 0) {
+                        badge.textContent = parseInt(badge.textContent) - 1;
+                    }
+                }
+            } catch (error) {
+                console.error('Error marcando alerta:', error);
+            }
+        }
+        
+        // Exportar funciones al objeto global
+        window.logout = logout;
+        window.marcarAlertaLeida = marcarAlertaLeida;
+        window.cargarAlertasModal = cargarAlertasModal;
+    </script>
     {% endblock %}
 </body>
 </html>

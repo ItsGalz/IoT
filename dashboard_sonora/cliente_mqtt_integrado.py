@@ -79,19 +79,24 @@ def guardar_en_bd(municipio_nombre, tipo_dato, valor):
 def procesar_dato_mqtt(topic, payload):
     """Procesa un dato MQTT y lo guarda en Django"""
     try:
-        print(f"PROCESANDO - Topic: {topic}, Payload: {payload}")
-        
         # Procesar el tópico: sonora/municipio/tipo_dato
         parts = topic.split('/')
         if len(parts) >= 3:
             municipio_nombre = parts[1].lower()
             tipo_dato = parts[2].lower()
             
-            print(f"PROCESANDO - Municipio: {municipio_nombre}, Tipo: {tipo_dato}")
+            # NORMALIZAR NOMBRES: 'cajeme' se guarda como 'ciudad_obregon'
+            mapeo_normalizacion = {
+                'cajeme': 'ciudad_obregon',
+                # Puedes agregar más mapeos si es necesario
+            }
             
-            # Filtrar solo municipios y tipos válidos
-            if municipio_nombre not in MUNICIPIOS_VALIDOS:
-                print(f"FILTRO - Municipio no valido: {municipio_nombre}")
+            # Normalizar el nombre
+            municipio_normalizado = mapeo_normalizacion.get(municipio_nombre, municipio_nombre)
+            
+            # Filtrar solo municipios válidos (con nombres normalizados)
+            if municipio_normalizado not in MUNICIPIOS_VALIDOS:
+                print(f"Municipio no valido (despues de normalizar): {municipio_normalizado}")
                 return
             
             if tipo_dato not in TIPOS_DATO_VALIDOS:
@@ -118,7 +123,7 @@ def procesar_dato_mqtt(topic, payload):
             # Guardar en base de datos
             guardar_en_bd(municipio_nombre, tipo_dato, valor)
             
-            # Actualizar cache - ESTO ES LO MÁS IMPORTANTE
+            
             actualizar_cache(municipio_nombre, tipo_dato, valor)
             
     except Exception as e:

@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from django.contrib.auth import views as auth_views
 
 urlpatterns = [
     # Vistas principales
@@ -21,7 +22,7 @@ urlpatterns = [
     # Documentación API
     path('api/docs/', views.api_docs, name='api_docs'),
 
-    
-    # Panel de administración (comentar temporalmente)
-    # path('admin/panel/', views.panel_administracion, name='panel_administracion'),
+    path('login/', auth_views.LoginView.as_view(template_name='monitoreo/login.html'), name='login'),
+    path('logout/', auth_views.LogoutView.as_view(next_page='/'), name='logout'),
+
 ]

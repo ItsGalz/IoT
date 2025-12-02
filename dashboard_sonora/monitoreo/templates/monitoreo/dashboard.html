@@ -19,7 +19,7 @@
         </div>
         <div class="status-item">
             <small>Alertas Activas</small>
-            <div class="valor-dato" style="color: #e74c3c;" id="alertas-activas">{{ alertas_activas }}</div>
+            <div class="valor-dato" style="color: #e74c3c;" id="alertas-activas">0</div>
         </div>
         <div class="status-item">
             <small>Ultima Actualizacion</small>
@@ -28,80 +28,87 @@
     </div>
 </div>
 
-<!-- Municipios predefinidos para gráficas -->
-{% for municipio_nombre in municipios %}
-<div class="card municipio-graficas" id="municipio-{{ municipio_nombre }}">
-    <h2>{{ municipio_nombre|title }} - Monitoreo en Tiempo Real</h2>
+<!-- Selector de Municipio (Solo para usuarios autenticados) -->
+{% if user.is_authenticated %}
+<div class="card">
+    <h2>Seleccionar Municipio</h2>
+    <div class="municipio-selector">
+        <select id="municipio-selector" class="municipio-dropdown">
+            <option value="hermosillo">Hermosillo</option>
+            <option value="nogales">Nogales</option>
+            <option value="ciudad_obregon">Ciudad Obregón</option>
+            <option value="navojoa">Navojoa</option>
+            <option value="guaymas">Guaymas</option>
+        </select>
+        <div class="export-buttons">
+            <button class="export-btn" onclick="exportarDatos('json')" style="background: #28a745;">
+                📥 Exportar JSON
+            </button>
+            <button class="export-btn" onclick="exportarDatos('csv')" style="background: #17a2b8;">
+                📥 Exportar CSV
+            </button>
+        </div>
+    </div>
+</div>
+{% else %}
+<!-- Mensaje para usuarios no autenticados -->
+<div class="card" style="background: #fff3cd; border-color: #ffeaa7;">
+    <h2 style="color: #856404;">🔒 Acceso Limitado</h2>
+    <p style="color: #856404;">
+        Estás viendo datos de <strong>Hermosillo</strong> (muestra limitada). 
+        <button id="btnLoginCard" 
+                style="background: #667eea; color: white; border: none; padding: 0.5rem 1rem; border-radius: 5px; cursor: pointer; margin-left: 0.5rem;">
+            Inicia sesión
+        </button> 
+        para acceder a todos los municipios y funcionalidades completas.
+    </p>
+</div>
+{% endif %}
+
+<!-- Gráficas del Municipio Seleccionado -->
+<div class="card municipio-graficas" id="municipio-container">
+    <h2 id="municipio-titulo">Hermosillo - Monitoreo en Tiempo Real</h2>
     <p class="timestamp">Actualizando automaticamente cada 5 segundos</p>
     
     <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 1.5rem;">
         <div class="grafica-item">
-            <h3>Temperatura (C)</h3>
+            <h3>Temperatura (°C)</h3>
             <div class="chart-container">
-                <canvas id="chart-{{ municipio_nombre }}-temperatura"></canvas>
+                <canvas id="chart-temperatura"></canvas>
             </div>
             <div class="dato-actual">
                 <small>Valor actual:</small>
-                <div class="valor-dato" id="valor-{{ municipio_nombre }}-temperatura">--</div>
+                <div class="valor-dato" id="valor-temperatura">--</div>
             </div>
         </div>
         
         <div class="grafica-item">
             <h3>Humedad (%)</h3>
             <div class="chart-container">
-                <canvas id="chart-{{ municipio_nombre }}-humedad"></canvas>
+                <canvas id="chart-humedad"></canvas>
             </div>
             <div class="dato-actual">
                 <small>Valor actual:</small>
-                <div class="valor-dato" id="valor-{{ municipio_nombre }}-humedad">--</div>
+                <div class="valor-dato" id="valor-humedad">--</div>
             </div>
         </div>
         
         <div class="grafica-item">
-            <h3>Iluminacion (lux)</h3>
+            <h3>radiacion Solar (W/m²)</h3>
             <div class="chart-container">
-                <canvas id="chart-{{ municipio_nombre }}-iluminacion"></canvas>
+                <canvas id="chart-radiacion"></canvas>
             </div>
             <div class="dato-actual">
                 <small>Valor actual:</small>
-                <div class="valor-dato" id="valor-{{ municipio_nombre }}-iluminacion">--</div>
+                <div class="valor-dato" id="valor-radiacion">--</div>
             </div>
         </div>
     </div>
     
     <div class="municipio-info">
-        <small>Ultima actualizacion: <span id="timestamp-{{ municipio_nombre }}">--:--:--</span></small>
-        <small>Datos recibidos: <span id="count-{{ municipio_nombre }}">0</span></small>
-        <small>Estado: <span id="estado-{{ municipio_nombre }}" style="color: #e67e22;">Esperando datos</span></small>
-    </div>
-</div>
-{% endfor %}
-
-<!-- Resumen de Municipios -->
-<div class="card">
-    <h2>Resumen por Municipio</h2>
-    <div class="grid" id="resumen-municipios">
-        <div class="loading-card">
-            <h3>Cargando datos...</h3>
-            <p>Esperando datos MQTT del profesor</p>
-            <small>Topicos: sonora/municipio/[temperatura,humedad,iluminacion]</small>
-        </div>
-    </div>
-</div>
-
-<!-- Panel de Alertas (Pestaña desplegable) -->
-<div class="card">
-    <h2 style="cursor: pointer; display: flex; justify-content: space-between; align-items: center;" 
-        onclick="toggleAlertas()">
-        <span>Alertas Activas <span id="alertas-badge" class="badge">{{ alertas_activas }}</span></span>
-        <span id="alertas-toggle" style="font-size: 1.2rem;">▼</span>
-    </h2>
-    
-    <div id="alertas-container" style="display: none; margin-top: 1rem;">
-        <div class="loading-card">
-            <h3>Cargando alertas...</h3>
-            <p>No hay alertas activas</p>
-        </div>
+        <small>Ultima actualizacion: <span id="municipio-timestamp">--:--:--</span></small>
+        <small>Datos recibidos: <span id="municipio-count">0</span></small>
+        <small>Estado: <span id="municipio-estado" style="color: #e67e22;">Esperando datos</span></small>
     </div>
 </div>
 
@@ -112,7 +119,7 @@
         <p><strong>Topicos MQTT:</strong></p>
         <p><code>sonora/municipio/temperatura</code></p>
         <p><code>sonora/municipio/humedad</code></p>
-        <p><code>sonora/municipio/iluminacion</code></p>
+        <p><code>sonora/municipio/radiacion</code></p>
         
         <p><strong>Broker:</strong> broker.emqx.io:1883</p>
         <p><strong>Actualizacion:</strong> Cada 5 segundos</p>
@@ -155,40 +162,40 @@
 {% endblock %}
 
 {% block scripts %}
+{{ block.super }}
 <script>
-    // Variables globales
-    const graficas = {};
-    const historial = {};
-    const contadores = {};
+    // Variables globales para el dashboard
+    const graficas = {
+        temperatura: null,
+        humedad: null,
+        radiacion: null
+    };
     
-    // Municipios predefinidos - EN DURO en JavaScript
-    const municipios = ['hermosillo', 'nogales', 'ciudad_obregon', 'navojoa', 'guaymas'];
-    const tiposDato = ['temperatura', 'humedad', 'iluminacion'];
+    const historial = {
+        temperatura: [],
+        humedad: [],
+        radiacion: []
+    };
+    
+    const contadores = { temperatura: 0, humedad: 0, radiacion: 0, total: 0 };
+    
+    // Municipio actual (por defecto: hermosillo para no autenticados)
+    let municipioActual = 'hermosillo';
+    const municipiosDisponibles = ['hermosillo', 'nogales', 'ciudad_obregon', 'navojoa', 'guaymas'];
     
     // Colores para las graficas
     const colores = {
         temperatura: { border: 'rgb(255, 99, 132)', background: 'rgba(255, 99, 132, 0.1)' },
         humedad: { border: 'rgb(54, 162, 235)', background: 'rgba(54, 162, 235, 0.1)' },
-        iluminacion: { border: 'rgb(255, 205, 86)', background: 'rgba(255, 205, 86, 0.1)' }
+        radiacion: { border: 'rgb(255, 205, 86)', background: 'rgba(255, 205, 86, 0.1)' }
     };
     
     // Umbrales para colores
     const umbrales = {
         temperatura: { min: 20, max: 35 },
-        humedad: { min: 30, max: 70 }
+        humedad: { min: 30, max: 70 },
+        radiacion: { min: 200, max: 800 }
     };
-    
-    // Inicializar estructuras
-    municipios.forEach(municipio => {
-        graficas[municipio] = {};
-        historial[municipio] = {};
-        contadores[municipio] = { temperatura: 0, humedad: 0, iluminacion: 0, total: 0 };
-        
-        tiposDato.forEach(tipo => {
-            graficas[municipio][tipo] = null;
-            historial[municipio][tipo] = [];
-        });
-    });
     
     // Funciones auxiliares
     function formatTime(date) {
@@ -217,53 +224,71 @@
         return 'normal-hum';
     }
     
-    // Funcion para alternar visibilidad de alertas
-    function toggleAlertas() {
-        const container = document.getElementById('alertas-container');
-        const toggle = document.getElementById('alertas-toggle');
+    function getRadColor(rad) {
+        if (rad === '--' || rad === '') return '';
+        const valor = parseFloat(rad);
+        if (isNaN(valor)) return '';
+        if (valor <= umbrales.radiacion.min) return 'low-rad';
+        if (valor >= umbrales.radiacion.max) return 'high-rad';
+        return 'normal-rad';
+    }
+    
+    // Cambiar municipio (solo para autenticados)
+    function cambiarMunicipio() {
+        if (!{% if user.is_authenticated %}true{% else %}false{% endif %}) {
+            mostrarModalLogin();
+            return;
+        }
         
-        if (container.style.display === 'none' || container.style.display === '') {
-            container.style.display = 'block';
-            toggle.textContent = '▲';
-        } else {
-            container.style.display = 'none';
-            toggle.textContent = '▼';
+        const selector = document.getElementById('municipio-selector');
+        if (selector) {
+            municipioActual = selector.value;
+            actualizarTituloMunicipio();
+            limpiarGraficas();
+            cargarDatos();
         }
     }
     
-    // Marcar alerta como leida
-    async function marcarAlertaLeida(alertaId) {
-        try {
-            const response = await fetch(`/api/alertas/${alertaId}/leida/`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': getCookie('csrftoken')
-                }
-            });
-            
-            if (response.ok) {
-                cargarAlertas(); // Recargar alertas
-            }
-        } catch (error) {
-            console.error('Error marcando alerta:', error);
+    function actualizarTituloMunicipio() {
+        const titulo = document.getElementById('municipio-titulo');
+        if (titulo) {
+            titulo.textContent = municipioActual.charAt(0).toUpperCase() + municipioActual.slice(1) + ' - Monitoreo en Tiempo Real';
         }
     }
     
-    // Helper para obtener CSRF token
-    function getCookie(name) {
-        let cookieValue = null;
-        if (document.cookie && document.cookie !== '') {
-            const cookies = document.cookie.split(';');
-            for (let i = 0; i < cookies.length; i++) {
-                const cookie = cookies[i].trim();
-                if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                    break;
-                }
+    function limpiarGraficas() {
+        Object.keys(historial).forEach(tipo => {
+            historial[tipo] = [];
+        });
+        
+        Object.keys(graficas).forEach(tipo => {
+            if (graficas[tipo]) {
+                graficas[tipo].data.labels = [];
+                graficas[tipo].data.datasets[0].data = [];
+                graficas[tipo].update('none');
             }
+        });
+        
+        // Resetear contadores
+        contadores.temperatura = 0;
+        contadores.humedad = 0;
+        contadores.radiacion = 0;
+        contadores.total = 0;
+        
+        document.getElementById('municipio-count').textContent = '0';
+        document.getElementById('municipio-estado').textContent = 'Esperando datos';
+        document.getElementById('municipio-estado').style.color = '#e67e22';
+    }
+    
+    // Exportar datos
+    function exportarDatos(formato) {
+        if (!{% if user.is_authenticated %}true{% else %}false{% endif %}) {
+            mostrarModalLogin();
+            return;
         }
-        return cookieValue;
+        
+        const url = `/api/exportar/?formato=${formato}&municipio=${municipioActual}`;
+        window.open(url, '_blank');
     }
     
     // Actualizar timestamp general
@@ -271,77 +296,83 @@
         document.getElementById('last-update').textContent = formatTime(new Date());
     }
     
-    // Crear todas las graficas
-    function inicializarGraficas() {
-        municipios.forEach(municipio => {
-            tiposDato.forEach(tipo => {
-                const canvasId = `chart-${municipio}-${tipo}`;
-                const ctx = document.getElementById(canvasId);
-                
-                if (ctx) {
-                    const config = {
-                        type: 'line',
-                        data: {
-                            labels: [],
-                            datasets: [{
-                                label: tipo.charAt(0).toUpperCase() + tipo.slice(1),
-                                data: [],
-                                borderColor: colores[tipo].border,
-                                backgroundColor: colores[tipo].background,
-                                borderWidth: 2,
-                                tension: 0.3,
-                                fill: true,
-                                pointRadius: 2,
-                                pointHoverRadius: 5
-                            }]
+    // Inicializar gráficas con datos por defecto
+function inicializarGraficas() {
+    ['temperatura', 'humedad', 'radiacion'].forEach(tipo => {
+        const canvasId = `chart-${tipo}`;
+        const ctx = document.getElementById(canvasId);
+        
+        if (ctx) {
+            const config = {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: tipo === 'radiacion' ? 'radiacion Solar' : 
+                               tipo.charAt(0).toUpperCase() + tipo.slice(1),
+                        data: [],
+                        borderColor: colores[tipo].border,
+                        backgroundColor: colores[tipo].background,
+                        borderWidth: 2,
+                        tension: 0.3,
+                        fill: true,
+                        pointRadius: 2,
+                        pointHoverRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 0 },
+                    plugins: {
+                        legend: { display: true }
+                    },
+                    scales: {
+                        x: { 
+                            display: true,
+                            title: { display: true, text: 'Tiempo' }
                         },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            animation: { duration: 0 },
-                            plugins: {
-                                legend: { display: true }
+                        y: {
+                            beginAtZero: true,
+                            title: { 
+                                display: true, 
+                                text: tipo === 'temperatura' ? '°C' : 
+                                      tipo === 'humedad' ? '%' : 
+                                      'W/m²'
                             },
-                            scales: {
-                                x: { 
-                                    display: true,
-                                    title: { display: true, text: 'Tiempo' }
-                                },
-                                y: {
-                                    beginAtZero: tipo === 'humedad',
-                                    title: { 
-                                        display: true, 
-                                        text: tipo === 'temperatura' ? 'C' : 
-                                              tipo === 'humedad' ? '%' : 'lux'
-                                    }
-                                }
-                            }
+                            ...(tipo === 'radiacion' ? {
+                                suggestedMax: 1200
+                            } : {})
                         }
-                    };
-                    
-                    graficas[municipio][tipo] = new Chart(ctx, config);
+                    }
                 }
-            });
-        });
-    }
+            };
+            
+            graficas[tipo] = new Chart(ctx, config);
+            console.log(`✅ Gráfica de ${tipo} inicializada correctamente`);
+        } else {
+            console.error('❌ No se encontró el canvas para:', canvasId);
+        }
+    });
+}
     
     // Actualizar grafica especifica
-    function actualizarGrafica(municipio, tipo, valor) {
-        const chart = graficas[municipio][tipo];
+    function actualizarGrafica(tipo, valor) {
+        const chart = graficas[tipo];
         if (!chart) return;
         
         const ahora = new Date();
         const timestamp = formatTime(ahora);
         
         // Limitar historial a 20 puntos
-        if (historial[municipio][tipo].length >= 20) {
-            historial[municipio][tipo].shift();
+        if (historial[tipo].length >= 20) {
+            historial[tipo].shift();
             chart.data.labels.shift();
             chart.data.datasets[0].data.shift();
         }
         
         // Agregar nuevo dato
-        historial[municipio][tipo].push({ time: timestamp, value: valor });
+        historial[tipo].push({ time: timestamp, value: valor });
         chart.data.labels.push(timestamp);
         chart.data.datasets[0].data.push(valor);
         
@@ -349,10 +380,11 @@
         chart.update('none');
         
         // Actualizar valor actual
-        const valorElement = document.getElementById(`valor-${municipio}-${tipo}`);
+        const valorElement = document.getElementById(`valor-${tipo}`);
         if (valorElement) {
-            const unidad = tipo === 'temperatura' ? 'C' : 
-                          tipo === 'humedad' ? '%' : ' lx';
+            const unidad = tipo === 'temperatura' ? '°C' : 
+                          tipo === 'humedad' ? '%' : 
+                          ' W/m²';
             valorElement.textContent = valor.toFixed(1) + unidad;
             
             // Aplicar color
@@ -360,19 +392,21 @@
                 valorElement.className = `valor-dato ${getTempColor(valor)}`;
             } else if (tipo === 'humedad') {
                 valorElement.className = `valor-dato ${getHumColor(valor)}`;
+            } else if (tipo === 'radiacion') {
+                valorElement.className = `valor-dato ${getRadColor(valor)}`;
             }
         }
         
         // Actualizar contador
-        contadores[municipio][tipo]++;
-        contadores[municipio].total++;
+        contadores[tipo]++;
+        contadores.total++;
         
         // Actualizar timestamp y contador del municipio
-        document.getElementById(`timestamp-${municipio}`).textContent = timestamp;
-        document.getElementById(`count-${municipio}`).textContent = contadores[municipio].total;
+        document.getElementById('municipio-timestamp').textContent = timestamp;
+        document.getElementById('municipio-count').textContent = contadores.total;
         
         // Actualizar estado del municipio
-        const estadoElement = document.getElementById(`estado-${municipio}`);
+        const estadoElement = document.getElementById('municipio-estado');
         if (estadoElement) {
             estadoElement.textContent = 'Recibiendo datos';
             estadoElement.style.color = '#27ae60';
@@ -381,202 +415,108 @@
     
     // Cargar datos desde API
     async function cargarDatos() {
-        try {
-            const response = await fetch('/api/datos-tiempo-real/');
-            
-            if (!response.ok) throw new Error('Error en la respuesta');
-            
-            const result = await response.json();
-            
-            if (result.success && result.data) {
-                procesarDatos(result.data);
-                actualizarResumen(result.data);
-                actualizarEstadisticas(result.data);
-            }
-            
-        } catch (error) {
-            console.error('Error cargando datos:', error);
-            mostrarError('Error de conexion');
+    try {
+        console.log('Cargando datos de la API...');
+        const response = await fetch('/api/datos-tiempo-real/');
+        
+        if (!response.ok) throw new Error('Error en la respuesta');
+        
+        const result = await response.json();
+        console.log('Datos recibidos:', result);
+        
+        if (result.success && result.data) {
+            console.log('Datos para', municipioActual, ':', result.data[municipioActual]);
+            procesarDatos(result.data);
         }
+        
+    } catch (error) {
+        console.error('Error cargando datos:', error);
+        mostrarError('Error de conexion');
     }
+}
     
     // Procesar datos recibidos
-    function procesarDatos(datos) {
-        let datosRecibidos = false;
-        
-        municipios.forEach(municipio => {
-            const datosMunicipio = datos[municipio] || {};
+    // Procesar datos recibidos - VERSIÓN CORREGIDA
+function procesarDatos(datos) {
+    const datosMunicipio = datos[municipioActual] || {};
+    console.log('📊 Procesando datos para', municipioActual, ':', datosMunicipio);
+    
+    let datosRecibidos = false;
+    
+    // Función mejorada para procesar cada tipo
+    function procesarTipo(tipo, posiblesNombres = [tipo]) {
+        for (const nombre of posiblesNombres) {
+            const valor = datosMunicipio[nombre];
+            console.log(`   Buscando ${tipo} como "${nombre}":`, valor);
             
-            tiposDato.forEach(tipo => {
-                const valor = datosMunicipio[tipo];
-                
-                if (valor !== null && valor !== undefined && valor !== '--') {
-                    const valorNumerico = parseFloat(valor);
-                    if (!isNaN(valorNumerico)) {
-                        actualizarGrafica(municipio, tipo, valorNumerico);
-                        datosRecibidos = true;
-                    }
+            if (valor !== null && valor !== undefined && valor !== '--' && valor !== '') {
+                const valorNumerico = parseFloat(valor);
+                if (!isNaN(valorNumerico)) {
+                    console.log(`   ✅ ${tipo.toUpperCase()} encontrado: ${valorNumerico}`);
+                    actualizarGrafica(tipo, valorNumerico);
+                    return true;
                 }
-            });
-        });
-        
-        // Actualizar estado general
-        const statusElement = document.getElementById('status-text');
-        if (datosRecibidos) {
-            statusElement.textContent = 'Recibiendo datos MQTT';
-            statusElement.style.color = '#27ae60';
-        }
-    }
-    
-    // Actualizar resumen de municipios
-    function actualizarResumen(datos) {
-        const grid = document.getElementById('resumen-municipios');
-        let html = '';
-        let municipiosActivos = 0;
-        
-        municipios.forEach(municipio => {
-            const datosMunicipio = datos[municipio] || {};
-            const temp = datosMunicipio.temperatura !== undefined ? 
-                        parseFloat(datosMunicipio.temperatura).toFixed(1) : '--';
-            const hum = datosMunicipio.humedad !== undefined ? 
-                       parseFloat(datosMunicipio.humedad).toFixed(1) : '--';
-            const lux = datosMunicipio.iluminacion !== undefined ? 
-                       parseFloat(datosMunicipio.iluminacion).toFixed(1) : '--';
-            
-            const tieneDatos = temp !== '--' || hum !== '--' || lux !== '--';
-            if (tieneDatos) municipiosActivos++;
-            
-            html += `
-                <div class="municipio-card" onclick="verDetalle('${municipio}')" style="cursor: pointer;">
-                    <h3>${municipio.charAt(0).toUpperCase() + municipio.slice(1)}</h3>
-                    <div class="datos-grid">
-                        <div class="dato-item">
-                            <small>Temperatura</small>
-                            <div class="valor-dato ${getTempColor(temp)}">
-                                ${temp !== '--' ? temp + 'C' : '--'}
-                            </div>
-                        </div>
-                        <div class="dato-item">
-                            <small>Humedad</small>
-                            <div class="valor-dato ${getHumColor(hum)}">
-                                ${hum !== '--' ? hum + '%' : '--'}
-                            </div>
-                        </div>
-                        <div class="dato-item">
-                            <small>Iluminacion</small>
-                            <div class="valor-dato">
-                                ${lux !== '--' ? lux + ' lx' : '--'}
-                            </div>
-                        </div>
-                    </div>
-                    <small class="timestamp">Actualizado: ${formatTime(new Date())}</small>
-                </div>
-            `;
-        });
-        
-        grid.innerHTML = html;
-        document.getElementById('count-municipios').textContent = municipiosActivos;
-    }
-    
-    // Actualizar estadisticas
-    function actualizarEstadisticas(datos) {
-        let totalDatos = 0;
-        
-        municipios.forEach(municipio => {
-            const datosMunicipio = datos[municipio] || {};
-            Object.values(datosMunicipio).forEach(valor => {
-                if (valor !== null && valor !== undefined && valor !== '--') {
-                    totalDatos++;
-                }
-            });
-        });
-        
-        document.getElementById('total-datos').textContent = totalDatos;
-    }
-    
-    // Cargar alertas
-    async function cargarAlertas() {
-        try {
-            const response = await fetch('/api/alertas/');
-            
-            if (!response.ok) throw new Error('Error cargando alertas');
-            
-            const result = await response.json();
-            
-            if (result.success && result.alertas) {
-                mostrarAlertas(result.alertas);
             }
-            
-        } catch (error) {
-            console.error('Error cargando alertas:', error);
         }
+        console.log(`   ❌ ${tipo.toUpperCase()} no encontrado`);
+        return false;
     }
     
-    // Mostrar alertas
-    function mostrarAlertas(alertas) {
-        const container = document.getElementById('alertas-container');
-        const badge = document.getElementById('alertas-badge');
-        
-        if (!alertas || alertas.length === 0) {
-            container.innerHTML = `
-                <div class="loading-card">
-                    <h3>No hay alertas activas</h3>
-                    <p>Todos los parametros estan dentro de los rangos normales</p>
-                </div>
-            `;
-            document.getElementById('alertas-activas').textContent = 0;
-            badge.textContent = 0;
-            return;
-        }
-        
-        let html = '';
-        let alertasActivas = 0;
-        
-        alertas.forEach(alerta => {
-            if (!alerta.leida) {
-                alertasActivas++;
-                const tipoColor = alerta.tipo_alerta === 'ALTO' ? '#e74c3c' : '#3498db';
-                const tipoIcono = alerta.tipo_alerta === 'ALTO' ? '⚠️' : 'ℹ️';
-                
-                html += `
-                    <div class="alerta-item" style="border-left: 4px solid ${tipoColor};">
-                        <div style="display: flex; justify-content: space-between; align-items: start;">
-                            <div>
-                                <h4>${tipoIcono} ${alerta.municipio__nombre} - ${alerta.tipo_dato}</h4>
-                                <p>${alerta.mensaje}</p>
-                                <small>${new Date(alerta.timestamp).toLocaleString('es-MX')}</small>
-                            </div>
-                            <button onclick="marcarAlertaLeida(${alerta.id})" 
-                                    style="background: #28a745; color: white; border: none; padding: 0.3rem 0.8rem; border-radius: 4px; cursor: pointer;">
-                                Marcar como leida
-                            </button>
-                        </div>
-                    </div>
-                `;
-            }
+    // Procesar temperatura
+    if (procesarTipo('temperatura')) {
+        datosRecibidos = true;
+    }
+    
+    // Procesar humedad
+    if (procesarTipo('humedad')) {
+        datosRecibidos = true;
+    }
+    
+    // Procesar radiacion - BUSCAR EN MÚLTIPLES NOMBRES
+    const encontroRadiacion = procesarTipo('radiacion', [
+        'radiacion', 
+        'radiacion',
+        'rad',
+        'radiation',
+        'radiacion_solar',
+        'solar_radiation',
+        'solar',
+        'iluminacion',  // También buscar como iluminación
+        'iluminación',
+        'lux'
+    ]);
+    
+    if (encontroRadiacion) {
+        datosRecibidos = true;
+    }
+    
+    // DEPURACIÓN: Mostrar todos los campos disponibles
+    if (!datosRecibidos) {
+        console.log('🔍 Todos los campos disponibles en los datos:');
+        Object.keys(datosMunicipio).forEach(key => {
+            const valor = datosMunicipio[key];
+            console.log(`   "${key}": ${valor} (tipo: ${typeof valor})`);
         });
-        
-        container.innerHTML = html;
-        document.getElementById('alertas-activas').textContent = alertasActivas;
-        badge.textContent = alertasActivas;
-        
-        // Actualizar badge con estilo si hay alertas
-        if (alertasActivas > 0) {
-            badge.style.background = '#e74c3c';
-            badge.style.color = 'white';
-            badge.style.padding = '2px 8px';
-            badge.style.borderRadius = '10px';
-            badge.style.fontSize = '0.8rem';
-            badge.style.marginLeft = '5px';
-        }
     }
     
-    // Funcion para ver detalle de municipio
-    function verDetalle(municipio) {
-        window.location.href = `/municipio/${municipio}/`;
+    // Actualizar estado general
+    const statusElement = document.getElementById('status-text');
+    if (datosRecibidos) {
+        statusElement.textContent = 'Recibiendo datos MQTT';
+        statusElement.style.color = '#27ae60';
+    } else {
+        console.log('⚠️ No se recibieron datos válidos para procesar');
+        statusElement.textContent = 'Esperando datos MQTT...';
+        statusElement.style.color = '#e67e22';
+        
+        // DEPURACIÓN: Verificar si las gráficas están listas
+        console.log('🔍 Estado de las gráficas:', {
+            temperatura: !!graficas.temperatura,
+            humedad: !!graficas.humedad,
+            radiacion: !!graficas.radiacion
+        });
     }
-    
-    // Mostrar error
+}
     function mostrarError(mensaje) {
         const statusElement = document.getElementById('status-text');
         statusElement.textContent = mensaje;
@@ -587,12 +527,28 @@
     document.addEventListener('DOMContentLoaded', function() {
         console.log('Dashboard IoT Sonora inicializado');
         
+        // Configurar selector de municipio si está autenticado
+        {% if user.is_authenticated %}
+        const selector = document.getElementById('municipio-selector');
+        if (selector) {
+            selector.value = municipioActual;
+            selector.addEventListener('change', cambiarMunicipio);
+        }
+        {% endif %}
+        
         // Inicializar graficas
         inicializarGraficas();
         
+        // Actualizar título
+        actualizarTituloMunicipio();
+        
         // Cargar datos iniciales
         cargarDatos();
-        cargarAlertas();
+        
+        // Cargar alertas iniciales
+        if (typeof cargarAlertasBadge === 'function') {
+            cargarAlertasBadge();
+        }
         
         // Actualizar timestamp cada segundo
         setInterval(updateTimestamp, 1000);
@@ -600,124 +556,11 @@
         
         // Actualizar datos cada 5 segundos
         setInterval(cargarDatos, 5000);
-        setInterval(cargarAlertas, 10000);
         
-        // Añadir estilos CSS dinámicos
-        const style = document.createElement('style');
-        style.textContent = `
-            .municipio-graficas {
-                margin-bottom: 2rem;
-                transition: all 0.3s ease;
-            }
-            
-            .municipio-graficas:hover {
-                box-shadow: 0 8px 25px rgba(0,0,0,0.15);
-            }
-            
-            .grafica-item {
-                background: white;
-                padding: 1.5rem;
-                border-radius: 10px;
-                box-shadow: 0 2px 10px rgba(0,0,0,0.05);
-                border: 1px solid #e9ecef;
-            }
-            
-            .dato-actual {
-                text-align: center;
-                margin-top: 1rem;
-                padding-top: 1rem;
-                border-top: 1px solid #e9ecef;
-            }
-            
-            .dato-actual small {
-                display: block;
-                color: #6c757d;
-                margin-bottom: 0.5rem;
-            }
-            
-            .municipio-info {
-                display: flex;
-                justify-content: space-between;
-                margin-top: 1rem;
-                padding-top: 1rem;
-                border-top: 1px solid #e9ecef;
-                flex-wrap: wrap;
-                gap: 1rem;
-            }
-            
-            .municipio-info small {
-                color: #6c757d;
-                font-size: 0.85rem;
-            }
-            
-            .alerta-item {
-                background: #fff3cd;
-                border-radius: 8px;
-                padding: 1rem;
-                margin-bottom: 1rem;
-                border: 1px solid #ffeaa7;
-                transition: all 0.3s ease;
-            }
-            
-            .alerta-item:hover {
-                box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-                transform: translateY(-2px);
-            }
-            
-            .alerta-item h4 {
-                color: #856404;
-                margin-bottom: 0.5rem;
-                font-size: 1rem;
-            }
-            
-            .alerta-item p {
-                color: #856404;
-                margin-bottom: 0.5rem;
-                font-size: 0.9rem;
-            }
-            
-            .alerta-item small {
-                color: #856404;
-                font-size: 0.8rem;
-            }
-            
-            .high-temp { color: #e74c3c; }
-            .low-temp { color: #3498db; }
-            .normal-temp { color: #27ae60; }
-            
-            .high-hum { color: #3498db; }
-            .low-hum { color: #e67e22; }
-            .normal-hum { color: #27ae60; }
-            
-            .badge {
-                background: #6c757d;
-                color: white;
-                padding: 2px 8px;
-                border-radius: 10px;
-                font-size: 0.8rem;
-                margin-left: 5px;
-                display: inline-block;
-            }
-            
-            .info-panel code {
-                background: #e9ecef;
-                padding: 0.2rem 0.4rem;
-                border-radius: 4px;
-                font-family: 'Courier New', monospace;
-                font-size: 0.85rem;
-                color: #495057;
-                margin: 0 2px;
-            }
-            
-            .info-panel p {
-                margin: 0.3rem 0;
-            }
-            
-            .info-panel strong {
-                color: #495057;
-            }
-        `;
-        document.head.appendChild(style);
+        // Actualizar alertas cada 30 segundos
+        if (typeof cargarAlertasBadge === 'function') {
+            setInterval(cargarAlertasBadge, 30000);
+        }
     });
 </script>
 {% endblock %}
